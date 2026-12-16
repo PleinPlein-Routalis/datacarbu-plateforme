@@ -1,3 +1,4 @@
+import { ouvrirNavigation } from "@/components/choix-navigation";
 import { isFresh, type Fuel, type Station } from "@/lib/calc";
 import { dateTime, n1, perL } from "@/lib/format";
 
@@ -27,8 +28,8 @@ export function StationCard({ station: s, fuel, median, title }: { station: Stat
         {p && <li>Mis à jour le {dateTime(p.maj)}</li>}
         {gain > 0.5 && <li className="text-ok">≈ {n1(gain)} € d’économie sur 50 L (par rapport au prix médian de la zone)</li>}
       </ul>
-      <a className="flex min-h-[60px] items-center justify-center rounded-[14px] bg-accent text-xl font-extrabold text-white hover:bg-accent-hover"
-        href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`} target="_blank" rel="noreferrer">Lancer le GPS</a>
+      <button type="button" className="flex min-h-[60px] w-full items-center justify-center rounded-[14px] bg-accent text-xl font-extrabold text-white hover:bg-accent-hover"
+        onClick={() => ouvrirNavigation({ lat: s.lat, lng: s.lng, label: `${s.address}, ${s.cp} ${s.city}` })}>Itinéraire</button>
     </article>
   );
 }
