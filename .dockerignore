@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+data
+.impeccable
+.claude
+.playwright-mcp

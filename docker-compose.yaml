@@ -1,0 +1,51 @@
+# Déploiement avec Coolify (voir docs/deploiement-coolify.md).
+# SERVICE_PASSWORD_* : valeurs générées et conservées par Coolify.
+services:
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_TILES_URL: ${NEXT_PUBLIC_TILES_URL:-}
+        NEXT_PUBLIC_TILES_ATTRIBUTION: ${NEXT_PUBLIC_TILES_ATTRIBUTION:-}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://pleinplein:${SERVICE_PASSWORD_POSTGRES:?}@db:5432/pleinplein
+      API_KEY: ${SERVICE_PASSWORD_64_APIKEY:?}
+      # Toujours vrai en ligne : sans mot de passe, n'importe qui pourrait ouvrir les comptes.
+      AUTH_REQUIRED: "true"
+      PUBLIC_HOST: ${PUBLIC_HOST:?Renseigner le nom de domaine, sans https://}
+      ADMIN_CODE: ${ADMIN_CODE:-}
+      TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}
+    expose:
+      - "3000"
+    volumes:
+      - pleinplein-cache:/app/cache
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/confidentialite').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pleinplein
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES:?}
+      POSTGRES_DB: pleinplein
+    volumes:
+      # Depuis PostgreSQL 18, le volume se monte sur /var/lib/postgresql (et non .../data).
+      - pleinplein-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pleinplein -d pleinplein"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pleinplein-db:
+  pleinplein-cache:
