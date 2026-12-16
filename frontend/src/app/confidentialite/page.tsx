@@ -11,7 +11,7 @@ const sections: [string, string[]][] = [
   ]],
   ["Votre position", [
     "Elle sert à trier les stations par distance et à calculer les trajets. Elle n’est enregistrée ni en base de données ni dans l’historique de l’application.",
-    "Sur la page Recharge, elle n’est demandée que lorsque vous touchez « Autour de moi ». L’espace conducteur la demande à son ouverture. Dans les deux cas votre navigateur vous laisse refuser, et une ville ou une adresse suffit.",
+    "Sur la page Recharge, elle n’est demandée que lorsque vous touchez « Autour de moi », ou « Électrique » depuis l’espace conducteur. L’espace conducteur la demande à son ouverture. Dans les deux cas votre navigateur vous laisse refuser, et une ville ou une adresse suffit.",
   ]],
   ["Services extérieurs appelés", [
     "IGN Géoplateforme : reçoit les adresses recherchées et, pour un trajet, les coordonnées de départ et d’arrivée.",

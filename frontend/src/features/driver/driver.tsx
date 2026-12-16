@@ -75,7 +75,7 @@ function DriverSpace({ user }: { user: Me }) {
         </form>
         <p role="status" className="text-sm text-muted">{geo || (place ? `Position : ${place.label}` : "Position non définie")}</p>
         <div role="group" aria-label="Carburant" className="flex gap-1.5 overflow-x-auto p-0.5">
-          <Link className={`${chip} inline-flex shrink-0 items-center`} href="/recharge">Électrique</Link>
+          <Link className={`${chip} inline-flex shrink-0 items-center`} href="/recharge?autour">Électrique</Link>
           {FUELS.map((f) => <button key={f} type="button" className={chip} aria-pressed={f === fuel} onClick={() => { setFuel(f); setSelected(null); write(pref("fuel"), f); }}>{f}</button>)}
         </div>
         <KmSlider value={radius} onChange={(r) => { setRadius(r); write(pref("radius"), r); }} />
