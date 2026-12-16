@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toStations } from "../backend/src/lib/izivia.ts";
-import { lire, resumer } from "../backend/src/lib/disponibilite.ts";
+import { directTomTom, lire, resumer, resumerTomTom } from "../backend/src/lib/disponibilite.ts";
 import { classer, route, trafic } from "../backend/src/lib/trajets.ts";
 
 const head = "nom_station,adresse_station,id_station_itinerance,id_pdc_itinerance,coordonneesXY,puissance_nominale,prise_type_2,prise_type_combo_ccs,gratuit,date_maj";
@@ -70,4 +70,34 @@ test("trafic réel : TomTom utilisé avec une clé, itinéraire conservé s'il t
   status = 403;
   t.mock.method(console, "warn", () => {});
   assert.deepEqual(await route(a, a), { km: 5, minutes: 10, trace: [[43.1, 5.9]], minutesTrafic: null });
+});
+
+test("disponibilité TomTom : type de prise principal, cache, panne et absence de clé", async (t) => {
+  const current = (available: number, occupied: number) => ({ current: { available, occupied, reserved: 0, outOfService: 0 } });
+  const connectors = [
+    { type: "StandardHouseholdCountrySpecific", availability: current(5, 0) },
+    { type: "IEC62196Type2Outlet", availability: current(3, 1) },
+    { type: "Chademo", availability: current(1, 0) },
+  ];
+  assert.deepEqual(resumerTomTom(connectors, 42), { libres: 3, occupes: 1, horsService: 0, releve: 42, prise: "Type 2" });
+  assert.equal(resumerTomTom([{ type: "Chademo", availability: current(0, 0) }]), null);
+  const real = globalThis.fetch, key = process.env.TOMTOM_API_KEY;
+  t.after(() => { globalThis.fetch = real; if (key === undefined) delete process.env.TOMTOM_API_KEY; else process.env.TOMTOM_API_KEY = key; });
+  let calls = 0, down = false;
+  globalThis.fetch = async (input) => {
+    calls++;
+    if (down) return new Response("", { status: 429 });
+    return Response.json(String(input).includes("nearbySearch") ? { results: [{ dataSources: { chargingAvailability: { id: "x" } } }] } : { connectors });
+  };
+  const at = { lat: 45, lng: 4 };
+  delete process.env.TOMTOM_API_KEY;
+  assert.equal(await directTomTom({ id: "a", ...at }), null);
+  assert.equal(calls, 0);
+  process.env.TOMTOM_API_KEY = "cle-de-test";
+  assert.equal((await directTomTom({ id: "a", ...at }))?.libres, 3);
+  assert.equal((await directTomTom({ id: "a", ...at }))?.libres, 3);
+  assert.equal(calls, 2);
+  down = true;
+  t.mock.method(console, "warn", () => {});
+  assert.equal(await directTomTom({ id: "b", ...at }), null);
 });

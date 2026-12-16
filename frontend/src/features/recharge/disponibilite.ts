@@ -7,5 +7,5 @@ export function disponibilite({ direct: d }: Pick<Borne, "direct">) {
   if (!d) return "Non fournie en temps réel";
   const parts = [`${d.libres} libre${s(d.libres)}`, `${d.occupes} occupé${s(d.occupes)}`];
   if (d.horsService) parts.push(`${d.horsService} hors service`);
-  return `${parts.join(", ")} (relevé du ${dateTime(d.releve)})`;
+  return `${parts.join(", ")} (${d.prise ? `${d.prise}, TomTom, consulté le` : "relevé du"} ${dateTime(d.releve)})`;
 }
