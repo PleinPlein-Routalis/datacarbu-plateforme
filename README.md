@@ -105,11 +105,11 @@ La page `/recharge` (lien depuis les trois espaces) affiche les bornes IZIVIA su
 | Bornes | [Catalogue IZIVIA (EDF Open Data)](https://opendata.edf.fr/datasets/catalogue-des-donnees-izivia-des-bornes-electriques-de-recharge), qui renvoie vers des CSV IRVE sur data.gouv.fr | aucune |
 | Bornes libres ou occupées | [Base nationale IRVE, données dynamiques](https://transport.data.gouv.fr) (Licence Ouverte) | aucune |
 | Itinéraires, recherche de lieux | [IGN Géoplateforme](https://geoservices.ign.fr) | aucune |
-| Trafic en temps réel (facultatif) | [TomTom Routing API](https://developer.tomtom.com) | `TOMTOM_API_KEY` |
+| Trafic en temps réel, disponibilité des autres bornes (facultatif) | [TomTom Routing et EV Charging Availability](https://developer.tomtom.com) | `TOMTOM_API_KEY` |
 | Fond de carte | OpenStreetMap (voir sa [politique d'usage](https://operations.osmfoundation.org/policies/tiles/) avant une mise en ligne) | aucune |
 
 - Le serveur télécharge les bornes au premier usage, les met en cache dans `data/izivia.json` et les actualise après 24 h. Si la source est en panne, le dernier relevé reste servi.
-- La disponibilité est rafraîchie toutes les 5 minutes et rapprochée des bornes par identifiant de point de charge. Seule une partie des bornes IZIVIA la publie (environ 28 % en décembre 2026) : pour les autres, ou avec un relevé de plus de 24 h, l'application affiche « Non fournie en temps réel ».
+- La disponibilité vient d'abord de la base nationale (rafraîchie toutes les 5 minutes, rapprochée par identifiant de point de charge, environ 28 % des points IZIVIA en décembre 2026). Sinon, avec `TOMTOM_API_KEY`, elle est demandée à TomTom à l'ouverture de la fiche ou lors d'une comparaison (borne à moins de 50 m, comptée sur le type de prise principal, gardée 3 minutes). Sans aucune des deux, l'application affiche « Non fournie en temps réel ».
 - Sans `TOMTOM_API_KEY`, le trafic est une **estimation d'après le jour et l'heure**. Le risque d'attente est une **estimation** d'après les points libres au dernier relevé ou, à défaut, le nombre de points de charge.
 
 ## Données personnelles

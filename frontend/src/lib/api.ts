@@ -16,12 +16,13 @@ export type Overview = {
 };
 
 export type Point = { lat: number; lng: number };
+export type Direct = { libres: number; occupes: number; horsService: number; releve: number; prise?: string };
 export type Borne = Point & {
   id: string; nom: string; adresse: string; km: number;
   reseau: string; operateur: string; points: number; puissanceMax: number | null; connecteurs: string[];
   gratuit: boolean | null; cb: boolean | null; horaires: string; acces: string; pmr: string;
   implantation: string; tarif: string; maj: string;
-  direct: { libres: number; occupes: number; horsService: number; releve: number } | null;
+  direct: Direct | null;
 };
 export type Itineraire = { km: number; minutes: number; trace: [number, number][]; minutesTrafic: number | null };
 export type Classement = {
@@ -49,6 +50,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   bornes: (centre: Point, rayon: number, ids: string[]) => request<{ chargeLe: number; total: number; stations: Borne[] }>("POST", "/bornes", { centre, rayon, ids }),
+  direct: (id: string) => request<{ direct: Direct | null }>("POST", "/bornes/direct", { id }),
   itineraire: (de: Point, vers: Point) => request<Itineraire>("POST", "/itineraire", { de: { lat: de.lat, lng: de.lng }, vers: { lat: vers.lat, lng: vers.lng } }),
   classement: (de: Point, ids: string[]) => request<Classement>("POST", "/bornes/classement", { de: { lat: de.lat, lng: de.lng }, ids }),
   favoris: () => request<string[]>("GET", "/favoris"),

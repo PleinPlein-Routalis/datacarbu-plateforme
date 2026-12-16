@@ -6,7 +6,8 @@ const URL_DIRECT = "https://proxy.transport.data.gouv.fr/resource/consolidation-
 const TTL_MS = 5 * 60_000, FRAIS_MS = 24 * 3_600_000;
 
 type Releve = { etat: string; occupation: string; at: number };
-export type Direct = { libres: number; occupes: number; horsService: number; releve: number };
+/** `prise` est renseignée quand le relevé vient de TomTom, qui compte par type de prise. */
+export type Direct = { libres: number; occupes: number; horsService: number; releve: number; prise?: string };
 export type Releves = Map<string, Releve>;
 
 export function lire(csv: string): Releves {
@@ -46,4 +47,62 @@ export async function releves(): Promise<Releves> {
     await running;
   }
   return cache;
+}
+
+// Complément TomTom, pour les stations absentes de la base nationale. Interrogé à la demande : le quota gratuit est limité.
+const PRISES: Record<string, string> = { IEC62196Type2Outlet: "Type 2", IEC62196Type2CableAttached: "Type 2", IEC62196Type2CCS: "Combo CCS", Chademo: "CHAdeMO", StandardHouseholdCountrySpecific: "Prise E/F" };
+const RAYON_M = 50, ID_TTL_MS = 24 * 3_600_000, DIRECT_TTL_MS = 3 * 60_000;
+
+function memo<T>(ttl: number) {
+  const entries = new Map<string, { at: number; value: Promise<T> }>();
+  return (key: string, load: () => Promise<T>) => {
+    const hit = entries.get(key);
+    if (hit && Date.now() - hit.at < ttl) return hit.value;
+    if (entries.size > 5_000) entries.clear();
+    const value = load();
+    entries.set(key, { at: Date.now(), value });
+    value.catch(() => entries.delete(key));
+    return value;
+  };
+}
+const ids = memo<string | null>(ID_TTL_MS), directs = memo<Direct | null>(DIRECT_TTL_MS);
+
+async function tomtom(path: string, params: Record<string, string>) {
+  const res = await fetch(`https://api.tomtom.com/search/2/${path}?` + new URLSearchParams({ ...params, key: process.env.TOMTOM_API_KEY! }), { signal: AbortSignal.timeout(6_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+type Compte = { available: number; occupied: number; reserved: number; outOfService: number };
+
+/** Retient un seul type de prise, le plus représenté hors prise domestique : un même point de charge apparaît sous chacune de ses prises. */
+export function resumerTomTom(connecteurs: { type: string; availability?: { current?: Compte } }[], now = Date.now()): Direct | null {
+  const connus = connecteurs.flatMap(({ type, availability }) => {
+    const c = availability?.current, prise = PRISES[type] ?? "Autre";
+    if (!c) return [];
+    const d: Direct = { libres: c.available, occupes: c.occupied + c.reserved, horsService: c.outOfService, releve: now, prise };
+    return d.libres + d.occupes + d.horsService > 0 ? [d] : [];
+  });
+  const poids = (d: Direct) => (d.prise === "Prise E/F" ? 0 : 1000) + d.libres + d.occupes + d.horsService;
+  return connus.sort((a, b) => poids(b) - poids(a))[0] ?? null;
+}
+
+/** Disponibilité TomTom de la borne située à moins de 50 m de la station, ou null (pas de clé, pas de borne, panne). */
+export async function directTomTom(s: { id: string; lat: number; lng: number }): Promise<Direct | null> {
+  if (!process.env.TOMTOM_API_KEY) return null;
+  try {
+    return await directs(s.id, async () => {
+      const id = await ids(s.id, async () => {
+        const d = (await tomtom("nearbySearch/.json", { lat: String(s.lat), lon: String(s.lng), radius: String(RAYON_M), categorySet: "7309", limit: "5" })) as
+          { results?: { dataSources?: { chargingAvailability?: { id?: string } } }[] };
+        return d.results?.map((r) => r.dataSources?.chargingAvailability?.id).find(Boolean) ?? null;
+      });
+      if (!id) return null;
+      const d = (await tomtom("chargingAvailability.json", { chargingAvailability: id })) as { connectors?: Parameters<typeof resumerTomTom>[0] };
+      return resumerTomTom(d.connectors ?? []);
+    });
+  } catch (e) {
+    console.warn("Disponibilité TomTom indisponible :", (e as Error).message);
+    return null;
+  }
 }

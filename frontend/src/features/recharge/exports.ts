@@ -10,7 +10,7 @@ const oui = (v: boolean | null) => (v === null ? "Non renseigné" : v ? "Oui" : 
 export function tableStations(stations: Borne[], depuis: string): Table {
   return {
     titre: "Stations de recharge IZIVIA", fichier: "stations-recharge",
-    sousTitre: `${stations.length} station(s), distances à vol d’oiseau depuis : ${depuis}. Données IRVE (data.gouv.fr). Disponibilité : dernier relevé publié sur transport.data.gouv.fr, quand il existe.`,
+    sousTitre: `${stations.length} station(s), distances à vol d’oiseau depuis : ${depuis}. Données IRVE (data.gouv.fr). Disponibilité : transport.data.gouv.fr ou TomTom, quand elle est connue.`,
     colonnes: ["Station", "Adresse", "Distance (km)", "Points", "Puissance max (kW)", "Connecteurs", "Réseau", "Gratuit", "CB", "Horaires", "Disponibilité", "Accès", "Latitude", "Longitude", "Mise à jour"],
     lignes: stations.map((s) => [s.nom, s.adresse, n1(s.km), String(s.points), s.puissanceMax ? n1(s.puissanceMax) : "Non renseignée", s.connecteurs.join(", "), s.reseau, oui(s.gratuit), oui(s.cb), s.horaires, disponibilite(s), s.acces, String(s.lat), String(s.lng), s.maj]),
   };

@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../lib/db.ts";
-import { releves, resumer, type Releves } from "../lib/disponibilite.ts";
+import { directTomTom, releves, resumer, type Releves } from "../lib/disponibilite.ts";
 import { stations, type Station } from "../lib/izivia.ts";
+import { HttpError } from "../lib/errors.ts";
 import { classer, distanceKm, route, trafic, type Route } from "../lib/trajets.ts";
 import { parse } from "../lib/validation.ts";
 import { current, requireSession } from "../middleware/auth.ts";
@@ -26,6 +27,15 @@ recharge.post("/bornes", guard, async (req, res) => {
   res.json({ chargeLe, total: found.length, stations: found.slice(0, 400).map((s) => avecDirect(s, direct)) });
 });
 
+// Une station à la fois, à l'ouverture de sa fiche : la base nationale d'abord, TomTom sinon.
+recharge.post("/bornes/direct", guard, async (req, res) => {
+  const { id } = parse(z.object({ id: stationId }), req.body);
+  const [snapshot, direct] = await Promise.all([stations(), releves()]);
+  const s = snapshot.stations.find((x) => x.id === id);
+  if (!s) throw new HttpError(404, "Station inconnue.");
+  res.json({ direct: resumer(s.pdc ?? [], direct) ?? await directTomTom(s) });
+});
+
 recharge.post("/itineraire", guard, async (req, res) => {
   const { de, vers } = parse(z.object({ de: point, vers: point }), req.body);
   res.json(await route(de, vers));
@@ -36,6 +46,7 @@ recharge.post("/bornes/classement", guard, async (req, res) => {
   const [snapshot, direct] = await Promise.all([stations(), releves()]);
   const byId = new Map(snapshot.stations.map((s) => [s.id, s]));
   const found = [...new Set(ids)].flatMap((id) => { const s = byId.get(id); return s ? [avecDirect(s, direct)] : []; });
+  await Promise.all(found.map(async (s) => { s.direct ??= await directTomTom(s); }));
   const routed: { station: (typeof found)[number]; km: number; minutes: number; minutesTrafic: number | null }[] = [];
   // Deux requêtes à la fois : l'API de l'IGN limite le débit par adresse IP.
   for (let i = 0; i < found.length; i += 2) {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Logo } from "@/components/avatar";
 import { Button, buttonClass, inputClass } from "@/components/ui";
-import { api, type Borne, type Classement, type Itineraire, type Me } from "@/lib/api";
+import { api, type Borne, type Classement, type Direct, type Itineraire, type Me } from "@/lib/api";
 import { distanceKm, type Station } from "@/lib/calc";
 import { dateTime, n1 } from "@/lib/format";
 import { geocode, type Place } from "@/lib/geocode";
@@ -51,6 +51,12 @@ function View({ user }: { user: Me }) {
   const [choix, setChoix] = useState<string[]>([]);
   const [classement, setClassement] = useState<Classement | "attente" | null>(null);
   const carte = useRef<HTMLDivElement>(null);
+  // Disponibilités obtenues à la demande, pour les stations absentes de la base nationale.
+  const [directs, setDirects] = useState<Record<string, Direct | null | "attente">>({});
+  const stations = useMemo(() => (data?.stations ?? NONE).map((s: Borne) => {
+    const d = directs[s.id];
+    return !s.direct && d && d !== "attente" ? { ...s, direct: d } : s;
+  }), [data, directs]);
 
   useEffect(() => { api.favoris().then(setFavoris, (e) => setErreur(e.message)); }, []);
 
@@ -66,11 +72,11 @@ function View({ user }: { user: Me }) {
 
   const bornes = useMemo(() => {
     const q = recherche.trim().toLocaleLowerCase("fr");
-    return (data?.stations ?? NONE).filter((s) =>
+    return stations.filter((s) =>
       (!q || `${s.nom} ${s.adresse} ${s.reseau}`.toLocaleLowerCase("fr").includes(q)) &&
       (!connecteur || s.connecteurs.includes(connecteur)) && (s.puissanceMax ?? 0) >= puissance &&
       (!gratuit || s.gratuit === true) && (!cb || s.cb === true) && (!favSeuls || favoris.includes(s.id)));
-  }, [data, recherche, connecteur, puissance, gratuit, cb, favSeuls, favoris]);
+  }, [stations, recherche, connecteur, puissance, gratuit, cb, favSeuls, favoris]);
 
   const poiBornes = montrerBornes ? bornes : NONE;
   const poiCarburants = useMemo(() => (montrerCarburants && depart
@@ -141,7 +147,14 @@ function View({ user }: { user: Me }) {
   }
 
   const route = typeof calcul === "object" ? calcul : null;
-  const borneCible = cible?.kind === "borne" ? data?.stations.find((s) => s.id === cible.id) : undefined;
+  const borneCible = cible?.kind === "borne" ? stations.find((s) => s.id === cible.id) : undefined;
+  const aVerifier = popupOuverte && borneCible && !borneCible.direct ? borneCible.id : null;
+  useEffect(() => {
+    if (!aVerifier) return;
+    setDirects((old) => ({ ...old, [aVerifier]: "attente" }));
+    api.direct(aVerifier).then(({ direct }) => direct, () => null)
+      .then((direct) => setDirects((old) => ({ ...old, [aVerifier]: direct })));
+  }, [aVerifier]);
   const popup = popupOuverte && cible && depart ? (
     <div className="flex flex-col gap-2 text-ink">
       <strong className="pr-4 text-[15px] leading-snug">{borneCible?.nom ?? (cible.kind === "carburant" ? "Station-service" : cible.label)}</strong>
@@ -157,7 +170,7 @@ function View({ user }: { user: Me }) {
             ["Gratuit", borneCible.gratuit === null ? "" : borneCible.gratuit ? "Oui" : "Non"], ["Carte bancaire", borneCible.cb === null ? "" : borneCible.cb ? "Oui" : "Non"],
             ["PMR", borneCible.pmr], ["Implantation", borneCible.implantation], ["Mise à jour", borneCible.maj]] as const)
             .map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-semibold">{v || "Non renseigné"}</dd></div>)}
-          <dt className="text-muted">Disponibilité</dt><dd className={`font-semibold ${borneCible.direct ? "" : "text-warn"}`}>{disponibilite(borneCible)}</dd>
+          <dt className="text-muted">Disponibilité</dt><dd className={`font-semibold ${borneCible.direct ? "" : "text-warn"}`}>{directs[borneCible.id] === "attente" && !borneCible.direct ? "Vérification en cours…" : disponibilite(borneCible)}</dd>
         </dl>
       )}
       <Button variant="primary" className="min-h-11" disabled={!route} onClick={() => { setTrace(true); setPopupOuverte(false); }}>Voir l’itinéraire</Button>
