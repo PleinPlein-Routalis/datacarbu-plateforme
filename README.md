@@ -3,7 +3,7 @@
 Plateforme de pilotage du prix du carburant pour les flottes professionnelles (Routalis).
 Ce dépôt : **web + API REST**.
 
-> **État actuel :** maquette de démonstration. La carte affiche toutes les stations de France en direct (data.economie.gouv.fr). Les autres prix, listes de stations, alertes et réponses de l’assistant sont écrits en dur, sans base de données.
+> **État actuel :** maquette de démonstration. Carte, listes de stations, filtres et prix des stations viennent en direct de data.economie.gouv.fr. Prévisions, alertes, journal et réponses de l’assistant sont écrits en dur, sans base de données.
 
 ## Ce que montre la démo
 
