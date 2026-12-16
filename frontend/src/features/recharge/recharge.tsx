@@ -60,6 +60,8 @@ function View({ user }: { user: Me }) {
   }), [data, directs]);
 
   useEffect(() => { api.favoris().then(setFavoris, (e) => setErreur(e.message)); }, []);
+  // Arrivée par la pastille « Électrique » : les bornes autour de soi, sans second geste.
+  useEffect(() => { if (new URLSearchParams(location.search).has("autour")) localiser(); }, []); // eslint-disable-line
 
   useEffect(() => {
     if (!depart) return;
@@ -203,7 +205,7 @@ function View({ user }: { user: Me }) {
               <Button type="submit" variant="primary" className="min-h-11">Rechercher</Button>
               <Button className="min-h-11" onClick={localiser}>Autour de moi</Button>
             </div>
-            <p role="status" className="text-xs text-muted">{message || (depart ? `Départ : ${depart.label}` : "Votre position n’est demandée que si vous touchez « Autour de moi ».")}{" "}
+            <p role="status" className="text-xs text-muted">{message || (depart ? `Départ : ${depart.label}` : "Votre position n’est demandée que si vous touchez « Autour de moi » ou « Électrique ».")}{" "}
               <Link className="underline" href="/confidentialite">Confidentialité</Link></p>
           </form>
 
