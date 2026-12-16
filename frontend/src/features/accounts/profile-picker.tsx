@@ -6,6 +6,7 @@ import { api, type PublicAccount } from "@/lib/api";
 import { groupBy } from "@/lib/calc";
 import { fullName } from "@/lib/format";
 import { read } from "@/lib/local";
+import { LoginForm } from "./password-forms";
 
 async function connect(account: PublicAccount) {
   try {
@@ -16,6 +17,15 @@ async function connect(account: PublicAccount) {
 }
 
 export function ProfilePicker() {
+  const [mode, setMode] = useState<"attente" | "profils" | "connexion">("attente");
+  const [erreur, setErreur] = useState("");
+  useEffect(() => { api.config().then((c) => setMode(c.motDePasse ? "connexion" : "profils"), (e) => setErreur(e.message)); }, []);
+  if (erreur) return <main className="grid min-h-dvh place-items-center p-5"><p role="alert" className="rounded-lg bg-warn-bg px-4 py-3 text-sm text-[#7A2E0E]">{erreur}</p></main>;
+  if (mode === "attente") return null;
+  return mode === "connexion" ? <LoginForm /> : <Profiles />;
+}
+
+function Profiles() {
   const [accounts, setAccounts] = useState<PublicAccount[]>([]);
   const [error, setError] = useState("");
   const [choice, setChoice] = useState<PublicAccount[] | null>(null);

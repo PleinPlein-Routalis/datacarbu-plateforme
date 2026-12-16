@@ -36,8 +36,10 @@ recommendations.post("/recommendations/import", guard, async (req, res) => {
   const known = new Set((await list(ownerId)).map((r) => r.source));
   const fresh = items.filter((r) => !known.has(r.source) && known.add(r.source));
   const now = Date.now();
-  await db.$transaction(fresh.map(({ id: _id, ...r }, i) =>
-    db.recommendation.create({ data: { ...r, ownerId, createdAt: new Date(now - i) } })));
+  await db.recommendation.createMany({
+    data: fresh.map(({ id: _id, ...r }, i) => ({ ...r, ownerId, createdAt: new Date(now - i) })),
+    skipDuplicates: true,
+  });
   res.json(await list(ownerId));
 });
 
@@ -46,6 +48,7 @@ recommendations.patch("/recommendations/:id", guard, async (req, res) => {
   const me = current(res);
   const id = String(req.params.id);
   await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "Recommendation" WHERE id = ${id} FOR UPDATE`;
     const r = await tx.recommendation.findFirst({ where: { id, ownerId: me.id } });
     if (!r) throw new HttpError(404, "Recommandation introuvable.");
     const events = history.parse(r.historique);

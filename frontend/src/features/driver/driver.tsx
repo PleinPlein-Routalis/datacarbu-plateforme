@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Avatar, Logo } from "@/components/avatar";
 import { FUELS, distanceKm, median, recommendable, type Fuel, type Station } from "@/lib/calc";
 import { dateTime, n1, perL } from "@/lib/format";
+import { geocode, type Place } from "@/lib/geocode";
 import { read, write } from "@/lib/local";
 import { SessionGate, logout } from "@/lib/session";
 import { load, useStations } from "@/lib/stations";
@@ -20,14 +21,11 @@ export function Driver() {
   return <SessionGate space="conducteur">{(user) => <DriverSpace user={user} />}</SessionGate>;
 }
 
-type Place = { lat: number; lng: number; label: string };
-
 function DriverSpace({ user }: { user: Me }) {
   // Préférences propres à chaque compte.
   const pref = (name: string) => `conducteur.${name}:${user.id}`;
   const [fuel, setFuel] = useState<Fuel>(() => read(pref("fuel"), "Gazole"));
   const [radius, setRadius] = useState<number>(() => read(pref("radius"), 5));
-  const [sun, setSun] = useState<boolean>(() => read(pref("soleil"), false));
   const [place, setPlace] = useState<Place | null>(null);
   const [geo, setGeo] = useState("");
   const [query, setQuery] = useState("");
@@ -50,13 +48,11 @@ function DriverSpace({ user }: { user: Me }) {
     if (!query.trim()) return;
     setGeo("Recherche de l’adresse…");
     try {
-      const res = await fetch(`https://data.geopf.fr/geocodage/search?limit=1&q=${encodeURIComponent(query)}`);
-      if (!res.ok) throw new Error();
-      const f = (await res.json()).features[0];
-      if (!f) return setGeo(`Aucune adresse trouvée pour « ${query} ».`);
-      setPlace({ lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], label: f.properties.label });
+      const found = await geocode(query);
+      if (!found) return setGeo(`Aucune adresse trouvée pour « ${query} ».`);
+      setPlace(found);
       setGeo(""); setSelected(null);
-    } catch { setGeo("Recherche d’adresse indisponible. Réessayez."); }
+    } catch (err) { setGeo((err as Error).message); }
   }
 
   const select = (id: Station["id"]) => { setSelected(id); setView("liste"); window.scrollTo(0, 0); };
@@ -64,10 +60,10 @@ function DriverSpace({ user }: { user: Me }) {
   const headBtn = "inline-flex min-h-11 items-center rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold aria-pressed:bg-black aria-pressed:text-white";
 
   return (
-    <div className={`mx-auto min-h-dvh max-w-[560px] bg-surface pb-8 text-ink ${sun ? "sun font-semibold" : ""}`}>
+    <div className={`mx-auto min-h-dvh max-w-[560px] bg-surface pb-8 text-ink`}>
       <header className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <Logo className="mr-auto !text-[1.15rem]" />
-        <button type="button" className={headBtn} aria-pressed={sun} onClick={() => { setSun(!sun); write(pref("soleil"), !sun); }}>Plein soleil</button>
+        <Link className={headBtn} href="/recharge">Recharge</Link>
         <button type="button" className={headBtn} onClick={logout}>Quitter</button>
         <Link href="/compte" aria-label="Mon compte" className="grid min-h-11 min-w-11 place-items-center rounded-full"><Avatar photo={user.photo} /></Link>
       </header>

@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -29,9 +29,11 @@ model Account {
   companyId       String
   photo           Bytes?
   photoVersion    Int              @default(0)
+  passwordHash    String?
   createdAt       DateTime         @default(now())
   sessions        Session[]
   recommendations Recommendation[]
+  favorites       Favorite[]
 }
 
 model Session {
@@ -78,4 +80,17 @@ model Recommendation {
   createdAt  DateTime             @default(now())
 
   @@unique([ownerId, source])
+}
+
+model AdminSession {
+  tokenHash String   @id
+  expiresAt DateTime
+}
+
+model Favorite {
+  accountId String
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  stationId String
+
+  @@id([accountId, stationId])
 }

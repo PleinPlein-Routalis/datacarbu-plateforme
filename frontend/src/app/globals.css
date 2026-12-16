@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @theme inline {
+  --animate-pop: pop 0.18s ease-out;
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  }
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
   --color-bg: #F4F5F7;
   --color-surface: #FFFFFF;
@@ -23,12 +27,6 @@
   --ink: #111827; --muted: #4B5563; --line: #E5E7EB;
   --accent: #D92D20; --accent-hover: #B42318; --ok: #067647; --warn: #B54708;
 }
-/* Mode « Plein soleil » de l'espace conducteur : contrastes renforcés. */
-.sun {
-  --ink: #000; --muted: #111827; --line: #000;
-  --accent: #A4160C; --accent-hover: #7A1008; --ok: #054F31; --warn: #7A2E0E;
-}
-
 @layer base {
   body { @apply bg-bg font-sans text-ink antialiased; line-height: 1.45; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

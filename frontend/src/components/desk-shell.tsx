@@ -3,7 +3,7 @@ import type { Me } from "@/lib/api";
 import { fullName } from "@/lib/format";
 import { logout } from "@/lib/session";
 import { Avatar, Logo } from "./avatar";
-import { Button } from "./ui";
+import { Button, buttonClass } from "./ui";
 
 /** Bandeau + navigation par onglets des espaces de bureau. */
 export function DeskShell({ user, tabs, active, error, children }: { user: Me; tabs: readonly (readonly [string, string])[]; active: string; error?: string; children: React.ReactNode }) {
@@ -17,6 +17,7 @@ export function DeskShell({ user, tabs, active, error, children }: { user: Me; t
           </span>
           <Avatar photo={user.photo} />
         </Link>
+        <Link className={buttonClass()} href="/recharge">Recharge électrique</Link>
         <Button onClick={logout}>Changer de profil</Button>
       </header>
       <nav aria-label="Navigation principale" className="flex gap-1 overflow-x-auto border-b border-line bg-surface px-6">

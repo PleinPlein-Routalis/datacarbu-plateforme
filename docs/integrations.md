@@ -4,8 +4,8 @@ L'application n'affiche que ce qu'elle peut calculer. Voici ce qui n'est pas ré
 
 | Fonction | Ce qui manque | État actuel | Où brancher |
 | --- | --- | --- | --- |
-| Authentification | Une vraie authentification | **Aucun mot de passe** : quiconque ouvre l'application peut entrer dans n'importe quel compte. Frontend et API limités à `127.0.0.1`. Sessions, rôles et cloisonnement des données gérés côté serveur. Avant mise en ligne : authentification, HTTPS, cookie `Secure` | `backend/src/routes/accounts.ts` (`POST /session`) et `backend/src/middleware/auth.ts` |
-| Données partagées entre postes | Hébergement | Pleins, budgets, recommandations et suivi sont en base SQLite (`data/pleinplein.db`), sur la machine qui lance l'application | `backend/prisma/schema.prisma` (passage possible à PostgreSQL) |
+| Authentification | Rien en local ; voir [mise-en-ligne.md](mise-en-ligne.md) | Sans mot de passe par défaut. `AUTH_REQUIRED=true` active la connexion par nom et mot de passe (scrypt), `PUBLIC_HOST` les cookies `Secure` | `backend/src/routes/accounts.ts` et `backend/src/lib/passwords.ts` |
+| Données partagées entre postes | Hébergement | Pleins, budgets, recommandations et suivi sont en base PostgreSQL (`data/postgres/` par défaut), sur la machine qui lance l'application | `backend/prisma/schema.prisma` et `DATABASE_URL` dans `.env` |
 | Historique des prix du marché | Collecte planifiée (E01-1, E01-3) : l'API publique ne donne que le dernier prix par station | Historique limité aux prix payés dans les pleins importés | Nouveau chargeur à côté de `frontend/src/lib/stations.ts` |
 | Prévisions à 7 jours, indice de confiance, alertes de variation | Historique + modèle qui bat la référence « prix inchangé » (Q-5, INV-5) | Non affichées, avec explication à l'écran | `FORECAST_MISSING` dans `frontend/src/features/fleet/alerts.tsx` et section 6 du rapport dans `frontend/src/features/portfolio/report.ts` |
 | Commentaire de rapport par IA | Endpoint serveur gardant la clé du modèle (jamais dans le navigateur) | Rapport rédigé par des règles, signalé comme tel | `weeklyReport` dans `frontend/src/features/portfolio/report.ts` |

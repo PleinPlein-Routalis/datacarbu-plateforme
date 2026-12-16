@@ -10,6 +10,25 @@ export type Recommendation = {
   suivi: { envoyee?: boolean; realisee?: boolean; resultat?: number | null; prochaine?: string; echeance?: string };
 };
 
+export type Overview = {
+  apiKey: boolean; node: string;
+  counts: { accounts: number; sessions: number; refuels: number; budgets: number; recommendations: number };
+};
+
+export type Point = { lat: number; lng: number };
+export type Borne = Point & {
+  id: string; nom: string; adresse: string; km: number;
+  reseau: string; operateur: string; points: number; puissanceMax: number | null; connecteurs: string[];
+  gratuit: boolean | null; cb: boolean | null; horaires: string; acces: string; pmr: string;
+  implantation: string; tarif: string; maj: string;
+  direct: { libres: number; occupes: number; horsService: number; releve: number } | null;
+};
+export type Itineraire = { km: number; minutes: number; trace: [number, number][]; minutesTrafic: number | null };
+export type Classement = {
+  trafic: { niveau: string; source: "estimation" | "tomtom" }; sansItineraire: number;
+  classement: { station: Borne; km: number; minutes: number; minutesAvecTrafic: number; attente: string; explication: string }[];
+};
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -29,12 +48,26 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  bornes: (centre: Point, rayon: number, ids: string[]) => request<{ chargeLe: number; total: number; stations: Borne[] }>("POST", "/bornes", { centre, rayon, ids }),
+  itineraire: (de: Point, vers: Point) => request<Itineraire>("POST", "/itineraire", { de: { lat: de.lat, lng: de.lng }, vers: { lat: vers.lat, lng: vers.lng } }),
+  classement: (de: Point, ids: string[]) => request<Classement>("POST", "/bornes/classement", { de: { lat: de.lat, lng: de.lng }, ids }),
+  favoris: () => request<string[]>("GET", "/favoris"),
+  favori: (id: string, favori: boolean) => request<string[]>("PUT", "/favoris", { id, favori }),
+  mesDonnees: () => request<object>("GET", "/me/donnees"),
+  effacerMesDonnees: () => request<object>("DELETE", "/me/donnees"),
+  supprimerMonCompte: () => request<object>("DELETE", "/me"),
+  adminLogin: (code: string) => request<object>("POST", "/admin/session", { code }),
+  adminLogout: () => request<object>("POST", "/admin/logout"),
+  overview: () => request<Overview>("GET", "/overview"),
+  config: () => request<{ motDePasse: boolean }>("GET", "/config"),
+  connexion: (nom: string, motDePasse: string) => request<Me>("POST", "/session", { nom, motDePasse }),
+  changerMotDePasse: (actuel: string, nouveau: string) => request<object>("PUT", "/me/mot-de-passe", { actuel, nouveau }),
   accounts: () => request<PublicAccount[]>("GET", "/accounts"),
   me: () => request<Me>("GET", "/me"),
   login: (id: string) => request<Me>("POST", "/session", { id }),
   logout: () => request<object>("POST", "/logout"),
   updateMe: (body: { prenom: string; nom: string; photo?: string | null }) => request<Me>("PUT", "/me", body),
-  addAccount: (body: { prenom: string; nom: string }) => request<Me>("POST", "/accounts", body),
+  addAccount: (body: { prenom: string; nom: string; motDePasse?: string }) => request<Me>("POST", "/accounts", body),
   refuels: () => request<Refuel[]>("GET", "/refuels"),
   saveRefuels: (rows: Refuel[]) => request<Refuel[]>("PUT", "/refuels", rows),
   budget: () => request<{ amount: number | null }>("GET", "/budget"),

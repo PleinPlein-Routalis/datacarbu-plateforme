@@ -1,5 +1,6 @@
 "use client";
 import L from "leaflet";
+import { TILES } from "@/lib/tiles";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import { recommendable, type Fuel, type Station } from "@/lib/calc";
@@ -14,7 +15,7 @@ export default function StationMap({ stations, fuel, place, onSelect }: {
 
   useEffect(() => {
     const m = L.map(box.current!, { preferCanvas: true }).setView([46.6, 2.5], 6);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+    L.tileLayer(TILES.url, { maxZoom: 19, attribution: TILES.attribution }).addTo(m);
     map.current = m;
     return () => { m.remove(); map.current = null; };
   }, []);
