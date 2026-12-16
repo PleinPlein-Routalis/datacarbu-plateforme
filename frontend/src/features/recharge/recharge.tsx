@@ -229,7 +229,7 @@ function View({ user }: { user: Me }) {
           <details className="rounded-2xl border border-line p-3">
             <summary className="min-h-8 cursor-pointer text-sm font-bold">Filtres et calques</summary>
             <div className="mt-2 flex flex-col gap-2">
-              <KmSlider value={rayon} options={[5, 10, 25, 50, 100]} onChange={setRayon} />
+              <KmSlider value={rayon} onChange={setRayon} />
               <label className="text-xs font-bold">Connecteur
                 <select className={champ} value={connecteur} onChange={(e) => setConnecteur(e.target.value)}>
                   <option value="">Tous</option>
