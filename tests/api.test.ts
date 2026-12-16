@@ -1,4 +1,6 @@
-// Tests de l'API sur une base SQLite temporaire, migrée comme en vrai.
+// Tests de l'API sur un PostgreSQL temporaire, migré comme en vrai.
+import EmbeddedPostgres from "embedded-postgres";
+import { createServer } from "node:net";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
@@ -12,7 +14,14 @@ const jpeg = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1,
 
 test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "pleinplein-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const port = await new Promise<number>((done) => {
+    const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address() as AddressInfo; s.close(() => done(port)); });
+  });
+  const pg = new EmbeddedPostgres({ databaseDir: join(dir, "pg"), port, user: "test", password: "test", persistent: false,
+    initdbFlags: ["--encoding=UTF8", "--locale=C"], onLog: () => {}, onError: () => {} });
+  t.after(async () => { await pg.stop(); rmSync(dir, { recursive: true, force: true }); });
+  await pg.initialise();
+  await pg.start();
 
   // Ancienne base, avec un prénom modifié : la reprise doit le conserver.
   const old = new DatabaseSync(join(dir, "old.db"));
@@ -22,7 +31,7 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
     INSERT INTO comptes VALUES ('u-thomas','Thomas','Girard','portefeuille','Chargé de clientèle','Routalis · Portefeuille Sud-Est','routalis', NULL, 0);`);
   old.close();
 
-  const env = { ...process.env, DATABASE_URL: `file:${join(dir, "t.db")}`, LEGACY_DB: join(dir, "old.db") };
+  const env = { ...process.env, DATABASE_URL: `postgresql://test:test@127.0.0.1:${port}/test`, LEGACY_DB: join(dir, "old.db") };
   const run = (cmd: string) => execSync(cmd, { cwd: new URL("../backend", import.meta.url), env, stdio: "pipe" });
   run("npx prisma migrate deploy");
   run("npx tsx src/init.ts");
@@ -33,7 +42,7 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
   const { db } = await import("../backend/src/lib/db.ts");
   const server = app.listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));
-  t.after(async () => { server.close(); server.closeAllConnections(); await db.$disconnect(); });
+  const stopApp = async () => { server.close(); server.closeAllConnections(); await db.$disconnect(); };
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 
   const call = async (method: string, path: string, body?: unknown, cookie?: string) => {
@@ -155,4 +164,6 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
     const res = await fetch(base + "/session", { method: "POST", body: "id=u-claire" });
     assert.equal(res.status, 415);
   });
+
+  await stopApp();
 });

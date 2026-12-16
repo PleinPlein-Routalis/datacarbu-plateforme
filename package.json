@@ -6,14 +6,15 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "setup": "npm install && node scripts/setup.mjs",
-    "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev": "node scripts/with-db.mjs concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w frontend",
-    "start": "concurrently -k -n api,web \"npm run start -w backend\" \"npm run start -w frontend\"",
+    "start": "node scripts/with-db.mjs concurrently -k -n api,web \"npm run start -w backend\" \"npm run start -w frontend\"",
     "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
     "test": "node --import tsx --test tests/*.test.ts"
   },
   "devDependencies": {
     "concurrently": "^9.2.0",
+    "embedded-postgres": "18.3.0-beta.17",
     "tsx": "^4.23.0"
   }
 }

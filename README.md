@@ -16,12 +16,12 @@ Les prix des stations viennent en direct de data.economie.gouv.fr. Les dépenses
 | --- | --- |
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Node.js, Express 5, API REST, validation Zod |
-| Base de données | SQLite via Prisma 6 |
+| Base de données | PostgreSQL 18 via Prisma 6 |
 | Sessions | Cookie `HttpOnly` + `SameSite=Strict`, jeton haché en base |
 
 ## Installer et lancer
 
-Il faut Node 22.13 ou plus récent. Rien d'autre à installer.
+Il faut Node 22.13 ou plus récent. Rien d'autre à installer : PostgreSQL est fourni par npm (paquet `embedded-postgres`) et démarre avec `npm run dev` et `npm start`.
 
 ```bash
 npm run setup   # dépendances, .env, base de données, comptes
@@ -84,7 +84,7 @@ Le périmètre des données (entreprise ou compte) est toujours déduit de la se
 
 ## Configuration
 
-`npm run setup` crée `.env` à partir de [.env.example](.env.example) : emplacement de la base et port de l'API. `.env` n'est pas versionné. Le port de l'API est pris en compte au build du frontend : relancer `npm run build` après l'avoir changé.
+`npm run setup` crée `.env` à partir de [.env.example](.env.example) : adresse de la base et port de l'API. Pour utiliser un autre serveur PostgreSQL, changer `DATABASE_URL` et mettre `DATABASE_EMBEDDED=false`. `.env` n'est pas versionné. Le port de l'API est pris en compte au build du frontend : relancer `npm run build` après l'avoir changé.
 
 Si `API_KEY` est renseignée dans `.env`, Next.js l'ajoute côté serveur à chaque appel et Express refuse les appels qui ne la portent pas. Elle n'est jamais envoyée au navigateur.
 
@@ -92,7 +92,7 @@ Les pages du backend (état, comptes, routes de l'API) sont sur http://localhost
 
 ## Données
 
-Tout est dans `data/pleinplein.db` (ignoré par Git) : sauvegarder ce fichier, c'est sauvegarder l'application.
+Avec le PostgreSQL fourni, tout est dans `data/postgres/` (ignoré par Git) : sauvegarder ce dossier, application arrêtée, c'est sauvegarder l'application.
 
 **Depuis l'ancienne version :**
 

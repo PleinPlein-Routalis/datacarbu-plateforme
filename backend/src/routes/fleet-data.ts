@@ -19,6 +19,7 @@ fleetData.put("/refuels", office, async (req, res) => {
   if (me.space === "flotte") rows = rows.filter((r) => r.client === me.company);
   const scope = scopeOf(me);
   await db.$transaction([
+    db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${scope}))`,
     db.refuel.deleteMany({ where: { scope } }),
     db.refuel.createMany({ data: rows.map((r) => ({ ...r, scope })) }),
   ]);

@@ -71,7 +71,7 @@ export function BackendPages({ tab = "" }: { tab?: string }) {
             <Table headers={["Élément", "État"]} rows={[
               ["API Express", <Tag key="a" kind="ok">en ligne</Tag>],
               ["Liaison par clé API", data.overview.apiKey ? <Tag key="k" kind="ok">activée</Tag> : <Tag key="k" kind="moyenne">aucune clé dans .env</Tag>],
-              ["Base de données", "SQLite (Prisma)"],
+              ["Base de données", "PostgreSQL (Prisma)"],
               ["Node.js", data.overview.node],
             ]} />
           </Panel>
