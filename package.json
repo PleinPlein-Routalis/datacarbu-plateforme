@@ -2,8 +2,13 @@
   "name": "pleinplein",
   "private": true,
   "type": "module",
-  "workspaces": ["frontend", "backend"],
-  "engines": { "node": ">=22.13" },
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "setup": "npm install && node scripts/setup.mjs",
     "dev": "node scripts/with-db.mjs concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
@@ -16,5 +21,9 @@
     "concurrently": "^9.2.0",
     "embedded-postgres": "18.3.0-beta.17",
     "tsx": "^4.23.0"
+  },
+  "overrides": {
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.1"
   }
 }
