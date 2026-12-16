@@ -31,6 +31,14 @@ export function save(key, value) {
   catch { alert("Impossible d’enregistrer dans ce navigateur (stockage plein ou bloqué)."); return false; }
 }
 
+export const fullName = (u) => `${u.prenom} ${u.nom}`;
+export function avatar(u, size = "") {
+  const cls = `avatar ${size}`.trim();
+  return u.photo
+    ? h("img", { class: cls, src: u.photo, alt: "" })
+    : h("span", { class: cls, "aria-hidden": "true" }, (u.prenom[0] + u.nom[0]).toUpperCase());
+}
+
 export const logo = () => h("span", { class: "logo" }, h("span", { class: "logo-mark" }, "P"), "Plein", h("b", {}, "Plein."));
 export const panel = (title, ...body) => h("section", { class: "panel" }, title && h("h2", {}, title), body);
 export const empty = (...body) => h("p", { class: "empty" }, body);
@@ -64,7 +72,8 @@ export function select(label, value, options, onchange) {
 export function shell(user, tabs, active, content) {
   return h("div", { class: "desk" },
     h("header", { class: "desk-head" }, logo(),
-      h("div", { class: "who" }, h("strong", {}, user.name), h("span", {}, `${user.roleLabel} · ${user.company}`)),
+      h("a", { class: "who", href: "#/compte", title: "Mon compte" },
+        h("span", { class: "who-text" }, h("strong", {}, fullName(user)), h("span", {}, `${user.roleLabel} · ${user.company}`)), avatar(user)),
       h("a", { class: "btn", href: "#/deconnexion" }, "Changer de profil")),
     h("nav", { class: "tabs", "aria-label": "Navigation principale" },
       tabs.map(([id, label]) => h("a", { href: `#/${user.route}/${id}`, "aria-current": id === active ? "page" : null }, label))),

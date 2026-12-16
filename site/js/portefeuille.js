@@ -1,6 +1,6 @@
 // Espace chargé de clientèle : « quels clients accompagner aujourd'hui, avec quelles recommandations ? »
 import * as c from "./calc.js";
-import { h, eur, perL, n0, signed, dateTime, date, today, store, save, panel, empty, kpi, table, bars, shell, dataPanel } from "./ui.js";
+import { h, eur, perL, n0, signed, dateTime, date, today, store, save, panel, empty, kpi, table, bars, shell, dataPanel, fullName } from "./ui.js";
 import * as data from "./stations.js";
 import { FORECAST_MISSING } from "./flotte.js";
 
@@ -25,7 +25,7 @@ export function portefeuille(user, tab, param, rerender) {
   const refuels = store(`pleins:${ns}`, []);
   let recos = store(`recos:${ns}`, []);
   const persist = () => { save(`recos:${ns}`, recos); rerender(); };
-  const log = (r, what) => r.historique.push({ quand: Date.now(), qui: user.name, quoi: what });
+  const log = (r, what) => r.historique.push({ quand: Date.now(), qui: fullName(user), quoi: what });
   const propose = (client, texte, preuve, impact, source) => {
     if (recos.some((r) => r.source === source)) return;
     const r = { id: crypto.randomUUID(), source, client, texte, preuve, impact, statut: "a_valider", historique: [], suivi: {} };

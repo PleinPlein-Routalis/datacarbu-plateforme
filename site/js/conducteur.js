@@ -1,7 +1,8 @@
 // Espace conducteur : « où faire le plein au meilleur prix maintenant ? »
 import { FUELS, distanceKm, recommendable, median, isFresh } from "./calc.js";
-import { h, perL, n1, dateTime, store, save, logo } from "./ui.js";
+import { h, perL, n1, dateTime, store, save, logo, avatar } from "./ui.js";
 import * as data from "./stations.js";
+import { current } from "./compte.js";
 
 const state = {
   fuel: store("conducteur.fuel", "Gazole"), radius: store("conducteur.radius", 5), sun: store("conducteur.soleil", false),
@@ -127,7 +128,8 @@ function render() {
   root.replaceChildren(
     h("header", { class: "drv-head" }, logo(),
       h("button", { type: "button", "aria-pressed": String(state.sun), onclick: () => { state.sun = !state.sun; save("conducteur.soleil", state.sun); render(); } }, "Plein soleil"),
-      h("a", { href: "#/deconnexion" }, "Quitter")),
+      h("a", { href: "#/deconnexion" }, "Quitter"),
+      h("a", { class: "drv-me", href: "#/compte", "aria-label": "Mon compte" }, avatar(current()))),
     h("div", { class: "drv-controls" },
       h("button", { class: "big", type: "button", onclick: locate }, "Autour de moi"),
       h("form", { role: "search", onsubmit: (e) => { e.preventDefault(); search(e.target.q.value); } },

@@ -4,7 +4,7 @@ L'application n'affiche que ce qu'elle peut calculer. Voici ce qui n'est pas ré
 
 | Fonction | Ce qui manque | État actuel | Où brancher |
 | --- | --- | --- | --- |
-| Authentification et permissions | API avec login JWT et cloisonnement par entreprise (F-05) | Choix de profil de démonstration, garde de rôle **dans le navigateur uniquement** : ce n'est pas une sécurité | `site/js/app.js` (`USERS`, `current`). Chaque endpoint devra vérifier rôle et `companyId` côté serveur |
+| Authentification et permissions | Cloisonnement des données métier par entreprise (F-05) | Comptes, sessions et rôle gérés côté serveur (`server.mjs`, SQLite), serveur limité à `127.0.0.1`. Avant mise en ligne : HTTPS + cookie `Secure`, mots de passe attribués par un administrateur (aujourd'hui la première personne à ouvrir un profil choisit son mot de passe), limitation des tentatives | `server.mjs`. Chaque futur endpoint de données devra vérifier rôle et `company_id` de la session |
 | Pleins, budgets, recommandations, suivi | Base de données et API (F-04, E03-3) | Import CSV, stockés en `localStorage` : propres à un navigateur, non partagés, effacés avec les données du site | `store` / `save` dans `site/js/ui.js` (à remplacer par des appels API, asynchrones) |
 | Historique des prix du marché | Collecte planifiée (E01-1, E01-3) : l'API publique ne donne que le dernier prix par station | Historique limité aux prix payés dans les pleins importés | Nouveau chargeur à côté de `site/js/stations.js` |
 | Prévisions à 7 jours, indice de confiance, alertes de variation | Historique + modèle qui bat la référence « prix inchangé » (Q-5, INV-5) | Non affichées, avec explication à l'écran | `FORECAST_MISSING` dans `site/js/flotte.js` et section 6 du rapport dans `portefeuille.js` |
