@@ -140,6 +140,17 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
     assert.equal(again.find((r: any) => r.source === "old1").historique[0].quoi, "Validée");
   });
 
+  await t.test("clé API : exigée dès qu'elle est configurée", async () => {
+    process.env.API_KEY = "cle-de-test";
+    try {
+      const status = async (key?: string) => (await fetch(base + "/overview", { headers: key ? { "x-api-key": key } : {} })).status;
+      assert.equal(await status(), 401);
+      assert.equal(await status("mauvaise"), 401);
+      assert.equal(await status("cle-de-test"), 200);
+    } finally { delete process.env.API_KEY; }
+    assert.equal((await call("GET", "/overview")).status, 200);
+  });
+
   await t.test("requêtes non JSON refusées", async () => {
     const res = await fetch(base + "/session", { method: "POST", body: "id=u-claire" });
     assert.equal(res.status, 415);
