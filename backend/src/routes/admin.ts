@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type RequestHandler } from "express";
 import { db } from "../lib/db.ts";
 import { HttpError } from "../lib/errors.ts";
+import { cookieOptions } from "../middleware/auth.ts";
 
 const COOKIE = "routalis_admin";
 const SESSION_MS = 8 * 3_600_000;
@@ -15,10 +16,13 @@ const tokenHash = (req: Request) => {
 // Freine les essais en série. Global : l'application n'a qu'un code, et tous les appels arrivent de Next.js.
 let failures: number[] = [];
 
-export const requireAdmin: RequestHandler = async (req, _res, next) => {
+export async function isAdmin(req: Request) {
   const h = tokenHash(req);
-  const session = h && await db.adminSession.findFirst({ where: { tokenHash: h, expiresAt: { gt: new Date() } } });
-  if (!session) throw new HttpError(401, "Accès administrateur requis.");
+  return !!h && !!(await db.adminSession.findFirst({ where: { tokenHash: h, expiresAt: { gt: new Date() } } }));
+}
+
+export const requireAdmin: RequestHandler = async (req, _res, next) => {
+  if (!(await isAdmin(req))) throw new HttpError(401, "Accès administrateur requis.");
   next();
 };
 
@@ -27,6 +31,7 @@ export const admin = Router();
 admin.post("/admin/session", async (req, res) => {
   const expected = process.env.ADMIN_CODE;
   if (!expected) throw new HttpError(503, "Accès administrateur non configuré (ADMIN_CODE dans .env).");
+  if (process.env.PUBLIC_HOST && expected.length < 16) throw new HttpError(503, "Accès administrateur désactivé : en ligne, ADMIN_CODE doit faire au moins 16 caractères.");
   const now = Date.now();
   failures = failures.filter((t) => now - t < WINDOW_MS);
   if (failures.length >= MAX_FAILURES) throw new HttpError(429, "Trop de tentatives. Réessayez dans une minute.");
@@ -41,7 +46,7 @@ admin.post("/admin/session", async (req, res) => {
     db.adminSession.deleteMany({ where: { expiresAt: { lte: new Date() } } }),
     db.adminSession.create({ data: { tokenHash: hash(token).toString("hex"), expiresAt: new Date(now + SESSION_MS) } }),
   ]);
-  res.cookie(COOKIE, token, { httpOnly: true, sameSite: "strict", path: "/", maxAge: SESSION_MS });
+  res.cookie(COOKIE, token, { ...cookieOptions(), maxAge: SESSION_MS });
   res.json({});
 });
 
@@ -52,6 +57,6 @@ admin.get("/admin/session", requireAdmin, (_req, res) => {
 admin.post("/admin/logout", async (req, res) => {
   const h = tokenHash(req);
   if (h) await db.adminSession.deleteMany({ where: { tokenHash: h } });
-  res.clearCookie(COOKIE, { httpOnly: true, sameSite: "strict", path: "/" });
+  res.clearCookie(COOKIE, cookieOptions());
   res.json({});
 });

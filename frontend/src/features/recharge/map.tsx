@@ -1,5 +1,6 @@
 "use client";
 import L from "leaflet";
+import { TILES } from "@/lib/tiles";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -22,7 +23,7 @@ export default function RechargeMap({ bornes, carburants, depart, cible, trajet,
   useEffect(() => {
     const m = L.map(box.current!, { preferCanvas: true, zoomControl: false }).setView([46.6, 2.5], 6);
     L.control.zoom({ position: "bottomright" }).addTo(m);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+    L.tileLayer(TILES.url, { maxZoom: 19, attribution: TILES.attribution }).addTo(m);
     map.current = m;
     const resize = new ResizeObserver(() => m.invalidateSize());
     resize.observe(box.current!);

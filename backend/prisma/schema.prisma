@@ -29,6 +29,7 @@ model Account {
   companyId       String
   photo           Bytes?
   photoVersion    Int              @default(0)
+  passwordHash    String?
   createdAt       DateTime         @default(now())
   sessions        Session[]
   recommendations Recommendation[]

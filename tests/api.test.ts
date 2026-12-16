@@ -160,6 +160,34 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
     assert.equal(again.find((r: any) => r.source === "old1").historique[0].quoi, "Validée");
   });
 
+  await t.test("mots de passe : connexion protégée, liste privée, essais limités, hash jamais exposé", async () => {
+    const { hashPassword } = await import("../backend/src/lib/passwords.ts");
+    await db.account.update({ where: { id: "u-claire" }, data: { passwordHash: await hashPassword("un-bon-secret") } });
+    process.env.AUTH_REQUIRED = "true";
+    try {
+      assert.deepEqual((await call("GET", "/config")).data, { motDePasse: true });
+      assert.equal((await call("GET", "/accounts")).status, 401);
+      assert.equal((await call("GET", "/photos/u-mehdi")).status, 404);
+      // Choisir un profil par son id ne suffit plus, et un compte sans mot de passe reste fermé.
+      assert.equal((await call("POST", "/session", { id: "u-claire" })).status, 400);
+      assert.equal((await call("POST", "/session", { nom: "Thomas Girard", motDePasse: "" })).status, 401);
+      const ok = await call("POST", "/session", { nom: "  claire   MARTIN ", motDePasse: "un-bon-secret" });
+      assert.equal(ok.status, 200);
+      assert.ok(!("passwordHash" in ok.data));
+      const c = ok.cookie!;
+      assert.ok(!("passwordHash" in (await call("GET", "/me/donnees", undefined, c)).data.compte));
+      assert.equal((await call("POST", "/accounts", { prenom: "Sans", nom: "Secret" }, c)).status, 400);
+      assert.equal((await call("PUT", "/me/mot-de-passe", { actuel: "faux", nouveau: "nouveau-secret" }, c)).status, 403);
+      const changed = await call("PUT", "/me/mot-de-passe", { actuel: "un-bon-secret", nouveau: "nouveau-secret" }, c);
+      assert.equal(changed.status, 200);
+      assert.equal((await call("GET", "/me", undefined, c)).status, 401);
+      assert.equal((await call("GET", "/me", undefined, changed.cookie)).status, 200);
+      for (let i = 0; i < 5; i++) assert.equal((await call("POST", "/session", { nom: "Claire Martin", motDePasse: "essai" })).status, 401);
+      assert.equal((await call("POST", "/session", { nom: "Claire Martin", motDePasse: "nouveau-secret" })).status, 429);
+    } finally { delete process.env.AUTH_REQUIRED; }
+    assert.equal((await call("GET", "/accounts")).status, 200);
+  });
+
   await t.test("clé API : exigée dès qu'elle est configurée", async () => {
     process.env.API_KEY = "cle-de-test";
     try {

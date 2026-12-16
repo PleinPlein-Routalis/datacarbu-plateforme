@@ -14,6 +14,7 @@
     "dev": "node scripts/with-db.mjs concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w frontend",
     "start": "node scripts/with-db.mjs concurrently -k -n api,web \"npm run start -w backend\" \"npm run start -w frontend\"",
+    "mot-de-passe": "node scripts/with-db.mjs npm run mot-de-passe -w backend",
     "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
     "test": "node --import tsx --test tests/*.test.ts"
   },

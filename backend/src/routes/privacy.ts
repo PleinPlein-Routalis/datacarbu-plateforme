@@ -30,7 +30,7 @@ privacy.get("/me/donnees", guard, async (_req, res) => {
     db.recommendation.findMany({ where: { ownerId: a.id } }),
     db.favorite.findMany({ where: { accountId: a.id }, select: { stationId: true } }),
   ]);
-  const { photo, ...compte } = a;
+  const { photo, passwordHash: _secret, ...compte } = a;
   res.json({ exporteLe: new Date(), compte: { ...compte, photo: photo ? Buffer.from(photo).toString("base64") : null }, pleins, budget, recommandations, favoris });
 });
 

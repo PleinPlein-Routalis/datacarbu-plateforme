@@ -17,20 +17,22 @@ function NameFields({ prenom, nom, set }: { prenom: string; nom: string; set: (k
   );
 }
 
-export function NewAccountForm({ roleLabel, onCancel }: { roleLabel: string; onCancel: () => void }) {
+export function NewAccountForm({ roleLabel, motDePasse, onCancel }: { roleLabel: string; motDePasse: boolean; onCancel: () => void }) {
   const [name, setName] = useState({ prenom: "", nom: "" });
+  const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
   return (
     <form className="flex flex-col gap-3 self-stretch" onSubmit={async (e) => {
       e.preventDefault();
       setError("");
       try {
-        const me = await api.addAccount(name);
+        const me = await api.addAccount(motDePasse ? { ...name, motDePasse: secret } : name);
         location.assign(`/${me.space}`);
       } catch (err) { setError((err as Error).message); }
     }}>
       <h2 className="mb-2 text-lg font-bold">Nouveau compte · {roleLabel}</h2>
       <NameFields {...name} set={(k, v) => setName({ ...name, [k]: v })} />
+      {motDePasse && <Field label="Mot de passe (10 caractères minimum)" className="text-left"><input className={input} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} required minLength={10} maxLength={200} autoComplete="new-password" /></Field>}
       <FormError>{error}</FormError>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         <Button className="min-h-11" onClick={onCancel}>Annuler</Button>
