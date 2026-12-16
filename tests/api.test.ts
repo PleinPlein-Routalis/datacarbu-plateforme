@@ -1,0 +1,147 @@
+// Tests de l'API sur une base SQLite temporaire, migrée comme en vrai.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { AddressInfo } from "node:net";
+
+const jpeg = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
+
+test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "pleinplein-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  // Ancienne base, avec un prénom modifié : la reprise doit le conserver.
+  const old = new DatabaseSync(join(dir, "old.db"));
+  old.exec(`CREATE TABLE comptes (id TEXT, prenom TEXT, nom TEXT, route TEXT, role_label TEXT, company TEXT, company_id TEXT, photo BLOB, photo_version INTEGER);
+    INSERT INTO comptes VALUES ('u-mehdi','Medhi','Benali','conducteur','Conducteur messagerie','Messagerie Sud PME','comp-messagerie', X'ffd8ff01', 2);
+    INSERT INTO comptes VALUES ('u-claire','Claire','Martin','flotte','Gestionnaire de flotte','Transports Martin BTP','comp-martin', NULL, 0);
+    INSERT INTO comptes VALUES ('u-thomas','Thomas','Girard','portefeuille','Chargé de clientèle','Routalis · Portefeuille Sud-Est','routalis', NULL, 0);`);
+  old.close();
+
+  const env = { ...process.env, DATABASE_URL: `file:${join(dir, "t.db")}`, LEGACY_DB: join(dir, "old.db") };
+  const run = (cmd: string) => execSync(cmd, { cwd: new URL("../backend", import.meta.url), env, stdio: "pipe" });
+  run("npx prisma migrate deploy");
+  run("npx tsx src/init.ts");
+  run("npx tsx src/init.ts"); // rejouable sans doublon
+
+  process.env.DATABASE_URL = env.DATABASE_URL;
+  const { app } = await import("../backend/src/app.ts");
+  const { db } = await import("../backend/src/lib/db.ts");
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  t.after(async () => { server.close(); server.closeAllConnections(); await db.$disconnect(); });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+
+  const call = async (method: string, path: string, body?: unknown, cookie?: string) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { "Content-Type": "application/json", ...(cookie && { Cookie: cookie }) },
+      body: method === "GET" ? undefined : JSON.stringify(body ?? {}),
+    });
+    const text = await res.text();
+    let data: any = text;
+    try { data = JSON.parse(text); } catch { /* binaire */ }
+    return { status: res.status, data, cookie: res.headers.get("set-cookie")?.split(";")[0] };
+  };
+  const login = async (id: string) => (await call("POST", "/session", { id })).cookie!;
+
+  await t.test("reprise : noms et photos", async () => {
+    const list = (await call("GET", "/accounts")).data;
+    assert.deepEqual(list.map((a: any) => a.id), ["u-mehdi", "u-claire", "u-thomas"]);
+    assert.equal(list[0].prenom, "Medhi");
+    assert.equal(list[0].photo, "/api/photos/u-mehdi?v=2");
+    assert.equal(list[1].photo, null);
+  });
+
+  await t.test("session : requise, révoquée à la déconnexion et au changement de compte", async () => {
+    assert.equal((await call("GET", "/me")).status, 401);
+    assert.equal((await call("POST", "/session", { id: "u-inconnu" })).status, 404);
+    const c = await login("u-mehdi");
+    assert.equal((await call("GET", "/me", undefined, c)).status, 200);
+    const switched = await call("POST", "/session", { id: "u-claire" }, c);
+    assert.equal((await call("GET", "/me", undefined, c)).status, 401);
+    assert.equal((await call("POST", "/logout", {}, switched.cookie)).status, 200);
+    assert.equal((await call("GET", "/me", undefined, switched.cookie)).status, 401);
+  });
+
+  await t.test("profil : seuls prénom, nom et photo sont modifiables", async () => {
+    const c = await login("u-mehdi");
+    const res = await call("PUT", "/me", { prenom: "Mehdi", nom: "B.", photo: jpeg, space: "flotte", companyId: "comp-martin" }, c);
+    assert.equal(res.status, 200);
+    assert.deepEqual([res.data.space, res.data.companyId, res.data.nom], ["conducteur", "comp-messagerie", "B."]);
+    const fake = "data:image/jpeg;base64," + Buffer.from("<script>").toString("base64");
+    assert.equal((await call("PUT", "/me", { prenom: "A", nom: "B", photo: fake }, c)).status, 400);
+    assert.equal((await call("PUT", "/me", { prenom: "  ", nom: "B" }, c)).status, 400);
+    assert.ok((await call("PUT", "/me", { prenom: "Mehdi", nom: "B." }, c)).data.photo);
+    assert.equal((await call("PUT", "/me", { prenom: "Mehdi", nom: "B.", photo: null }, c)).data.photo, null);
+  });
+
+  const row = { client: "Transports Martin BTP", date: "2026-12-10", vehicule: "V1", carburant: "Gazole", litres: 100, montant: 200, cp: "13015", km: null, ref: null };
+
+  await t.test("rôles : chaque donnée est réservée à son espace", async () => {
+    const driver = await login("u-mehdi"), fleet = await login("u-claire"), adviser = await login("u-thomas");
+    for (const p of ["/refuels", "/budget", "/recommendations"]) {
+      assert.equal((await call("GET", p)).status, 401);
+      assert.equal((await call("GET", p, undefined, driver)).status, 403);
+    }
+    assert.equal((await call("GET", "/recommendations", undefined, fleet)).status, 403);
+    assert.equal((await call("GET", "/budget", undefined, adviser)).status, 403);
+  });
+
+  await t.test("pleins et budget : validés, filtrés et cloisonnés côté serveur", async () => {
+    const fleet = await login("u-claire"), adviser = await login("u-thomas");
+    const put = await call("PUT", "/refuels", [row, { ...row, client: "Autre client" }], fleet);
+    assert.equal(put.data.length, 1);
+    assert.equal((await call("PUT", "/refuels", [{ ...row, litres: -5 }], fleet)).status, 400);
+    assert.deepEqual((await call("GET", "/refuels", undefined, fleet)).data, [row]);
+    assert.deepEqual((await call("GET", "/refuels", undefined, adviser)).data, []);
+    assert.equal((await call("PUT", "/budget", { amount: -1 }, fleet)).status, 400);
+    await call("PUT", "/budget", { amount: 5000 }, fleet);
+    assert.equal((await call("GET", "/budget", undefined, fleet)).data.amount, 5000);
+    // Une nouvelle personne sur le métier a son propre espace de données.
+    const other = await call("POST", "/accounts", { prenom: "Inès", nom: "Garnier", companyId: "comp-martin" }, fleet);
+    assert.equal(other.status, 201);
+    assert.equal(other.data.companyId, other.data.id);
+    assert.deepEqual((await call("GET", "/refuels", undefined, other.cookie)).data, []);
+    assert.equal((await call("GET", "/budget", undefined, other.cookie)).data.amount, null);
+  });
+
+  await t.test("recommandations : cycle de validation, historique, propriétaire", async () => {
+    const c = await login("u-thomas");
+    const reco = { source: "a1", client: "A", texte: "Revoir les stations", preuve: "3 pleins", impact: 42 };
+    assert.equal((await call("POST", "/recommendations", reco, c)).data.length, 1);
+    let list = (await call("POST", "/recommendations", reco, c)).data;
+    assert.equal(list.length, 1);
+    const id = list[0].id, patch = (b: object, cookie = c) => call("PATCH", `/recommendations/${id}`, b, cookie);
+    assert.equal((await patch({ action: "suivi", suivi: {} })).status, 409);
+    assert.equal((await patch({ action: "valider", texte: "   " })).status, 400);
+    list = (await patch({ action: "valider", texte: "Texte revu", comment: "ok" })).data;
+    assert.equal(list[0].statut, "validee");
+    assert.deepEqual(list[0].historique.map((e: any) => e.quoi), ["Générée", "Modifiée", "Commentaire : ok", "Validée"]);
+    assert.equal((await patch({ action: "refuser" })).status, 409);
+    list = (await patch({ action: "suivi", suivi: { envoyee: true, resultat: 30 } })).data;
+    assert.equal(list[0].suivi.resultat, 30);
+    list = (await patch({ action: "rouvrir" })).data;
+    assert.deepEqual([list[0].statut, list[0].suivi], ["a_valider", {}]);
+    const second = await call("POST", "/accounts", { prenom: "Léa", nom: "Roux" }, c);
+    assert.equal((await patch({ action: "valider" }, second.cookie)).status, 404);
+  });
+
+  await t.test("recommandations de l'ancienne version : import avec historique, sans doublon", async () => {
+    const c = await login("u-thomas");
+    const legacy = [{ id: "x", source: "old1", client: "B", texte: "Ancienne", preuve: "p", impact: null, statut: "validee", historique: [{ quand: 1, qui: "Thomas", quoi: "Validée" }], suivi: { envoyee: true } }];
+    assert.equal((await call("POST", "/recommendations/import", legacy, c)).data.length, 2);
+    const again = (await call("POST", "/recommendations/import", legacy, c)).data;
+    assert.equal(again.length, 2);
+    assert.equal(again.find((r: any) => r.source === "old1").historique[0].quoi, "Validée");
+  });
+
+  await t.test("requêtes non JSON refusées", async () => {
+    const res = await fetch(base + "/session", { method: "POST", body: "id=u-claire" });
+    assert.equal(res.status, 415);
+  });
+});
