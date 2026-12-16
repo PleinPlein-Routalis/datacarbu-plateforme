@@ -7,6 +7,7 @@ import type { Me } from "@/lib/api";
 import { fullName } from "@/lib/format";
 import { SessionGate, logout } from "@/lib/session";
 import { NewAccountForm, ProfileEditor } from "./forms";
+import { PersonalData } from "./personal-data";
 
 export function AccountPage() {
   return <SessionGate>{(user, setUser) => <View user={user} setUser={setUser} />}</SessionGate>;
@@ -36,6 +37,7 @@ function View({ user, setUser }: { user: Me; setUser: (u: Me) => void }) {
               </div>
             </>}
         </div>
+        {mode === "view" && <PersonalData />}
       </main>
     </div>
   );

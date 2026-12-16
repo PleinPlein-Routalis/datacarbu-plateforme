@@ -15,6 +15,19 @@ export type Overview = {
   counts: { accounts: number; sessions: number; refuels: number; budgets: number; recommendations: number };
 };
 
+export type Point = { lat: number; lng: number };
+export type Borne = Point & {
+  id: string; nom: string; adresse: string; km: number;
+  reseau: string; operateur: string; points: number; puissanceMax: number | null; connecteurs: string[];
+  gratuit: boolean | null; cb: boolean | null; horaires: string; acces: string; pmr: string;
+  implantation: string; tarif: string; maj: string;
+};
+export type Itineraire = { km: number; minutes: number; trace: [number, number][] };
+export type Classement = {
+  trafic: { niveau: string; source: "estimation" }; sansItineraire: number;
+  classement: { station: Borne; km: number; minutes: number; minutesAvecTrafic: number; attente: string; explication: string }[];
+};
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -34,6 +47,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  bornes: (centre: Point, rayon: number, ids: string[]) => request<{ chargeLe: number; total: number; stations: Borne[] }>("POST", "/bornes", { centre, rayon, ids }),
+  itineraire: (de: Point, vers: Point) => request<Itineraire>("POST", "/itineraire", { de: { lat: de.lat, lng: de.lng }, vers: { lat: vers.lat, lng: vers.lng } }),
+  classement: (de: Point, ids: string[]) => request<Classement>("POST", "/bornes/classement", { de: { lat: de.lat, lng: de.lng }, ids }),
+  favoris: () => request<string[]>("GET", "/favoris"),
+  favori: (id: string, favori: boolean) => request<string[]>("PUT", "/favoris", { id, favori }),
+  mesDonnees: () => request<object>("GET", "/me/donnees"),
+  effacerMesDonnees: () => request<object>("DELETE", "/me/donnees"),
+  supprimerMonCompte: () => request<object>("DELETE", "/me"),
   adminLogin: (code: string) => request<object>("POST", "/admin/session", { code }),
   adminLogout: () => request<object>("POST", "/admin/logout"),
   overview: () => request<Overview>("GET", "/overview"),
