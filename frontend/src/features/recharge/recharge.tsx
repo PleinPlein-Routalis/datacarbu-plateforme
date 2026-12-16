@@ -25,6 +25,8 @@ const NONE: never[] = [];
 const duree = (min: number) => (min < 60 ? `${Math.max(1, Math.round(min))} min` : `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")}`);
 
 function View({ user }: { user: Me }) {
+  // Arrivée par la pastille « Électrique » : la carte seule, avec toutes les bornes, position ou pas.
+  const [carteSeule, setCarteSeule] = useState(() => typeof window !== "undefined" && new URLSearchParams(location.search).has("autour"));
   const [depart, setDepart] = useState<Place | null>(null);
   const [departTexte, setDepartTexte] = useState("");
   const [destTexte, setDestTexte] = useState("");
@@ -63,15 +65,16 @@ function View({ user }: { user: Me }) {
   // Arrivée par la pastille « Électrique » : les bornes autour de soi, sans second geste.
   useEffect(() => { if (new URLSearchParams(location.search).has("autour")) localiser(); }, []); // eslint-disable-line
 
+  const centre = carteSeule ? null : depart;
   useEffect(() => {
-    if (!depart) return;
+    if (!centre && !carteSeule) return;
     let stale = false;
     setLoading(true); setErreur("");
-    api.bornes(depart, rayon, favSeuls ? favoris : [])
+    api.bornes(centre, rayon, favSeuls ? favoris : [])
       .then((d) => { if (!stale) setData(d); }, (e) => { if (!stale) { setData(null); setErreur(e.message); } })
       .finally(() => { if (!stale) setLoading(false); });
     return () => { stale = true; };
-  }, [depart, rayon, favSeuls, favoris, essai]);
+  }, [centre, carteSeule, rayon, favSeuls, favoris, essai]);
 
   const bornes = useMemo(() => {
     const q = recherche.trim().toLocaleLowerCase("fr");
@@ -158,14 +161,14 @@ function View({ user }: { user: Me }) {
     api.direct(aVerifier).then(({ direct }) => direct, () => null)
       .then((direct) => setDirects((old) => ({ ...old, [aVerifier]: direct })));
   }, [aVerifier]);
-  const popup = popupOuverte && cible && depart ? (
+  const popup = popupOuverte && cible ? (
     <div className="flex flex-col gap-2 text-ink">
       <strong className="pr-4 text-[15px] leading-snug">{borneCible?.nom ?? (cible.kind === "carburant" ? "Station-service" : cible.label)}</strong>
       <span className="text-muted">{borneCible?.adresse ?? cible.label}</span>
-      <div className="flex gap-2">
+      {depart && <div className="flex gap-2">
         <span className="rounded-lg bg-bg px-2 py-1 font-bold">{n1(distanceKm(depart, cible))} km</span>
         <span className="rounded-lg bg-bg px-2 py-1 font-bold">{route ? `${duree(route.minutes)} en voiture` : calcul === undefined ? "Calcul du trajet…" : "Trajet indisponible"}</span>
-      </div>
+      </div>}
       {borneCible && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
           {([["Points de charge", String(borneCible.points)], ["Puissance max", borneCible.puissanceMax ? `${n1(borneCible.puissanceMax)} kW` : ""],
@@ -176,23 +179,24 @@ function View({ user }: { user: Me }) {
           <dt className="text-muted">Disponibilité</dt><dd className={`font-semibold ${borneCible.direct ? "" : "text-warn"}`}>{directs[borneCible.id] === "attente" && !borneCible.direct ? "Vérification en cours…" : disponibilite(borneCible)}</dd>
         </dl>
       )}
-      <Button variant="primary" className="min-h-11" disabled={!route} onClick={() => { setTrace(true); setPopupOuverte(false); }}>Voir l’itinéraire</Button>
+      {depart && <Button variant="primary" className="min-h-11" disabled={!route} onClick={() => { setTrace(true); setPopupOuverte(false); }}>Voir l’itinéraire</Button>}
       <Externe p={cible} />
       {borneCible && <Button className="min-h-11" onClick={() => basculerFavori(borneCible.id)}>{favoris.includes(borneCible.id) ? "★ Retirer des favoris" : "☆ Ajouter aux favoris"}</Button>}
     </div>
   ) : null;
 
+  const panneau = !carteSeule || trace;
   const champ = `${inputClass} min-h-11 w-full text-base`;
   const coche = "flex min-h-11 items-center gap-2 text-sm font-semibold";
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh">
+    <div className={`flex flex-col ${panneau ? "min-h-dvh lg:h-dvh" : "h-dvh"}`}>
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-2.5">
         <Logo className="mr-auto" />
         <Link className={`${buttonClass()} min-h-11`} href={`/${user.space}`}>Retour à mon espace</Link>
         <Link href="/compte" aria-label="Mon compte" className="grid min-h-11 min-w-11 place-items-center rounded-full"><Avatar photo={user.photo} /></Link>
       </header>
-      <div className="flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-cols-[400px_1fr]">
-        <aside className="order-2 flex min-w-0 flex-col gap-4 bg-surface p-4 lg:order-1 lg:overflow-y-auto lg:border-r lg:border-line">
+      <div className={`flex flex-1 flex-col ${panneau ? "lg:grid lg:min-h-0 lg:grid-cols-[400px_1fr]" : "min-h-0"}`}>
+        {panneau && <aside className="order-2 flex min-w-0 flex-col gap-4 bg-surface p-4 lg:order-1 lg:overflow-y-auto lg:border-r lg:border-line">
           <h1 className="text-xl font-extrabold tracking-tight">Recharge électrique</h1>
           <form onSubmit={valider} className="flex flex-col gap-2">
             <label className="text-xs font-bold">Départ
@@ -315,8 +319,13 @@ function View({ user }: { user: Me }) {
             {data.total > data.stations.length && <p className="text-xs text-muted">{data.total} stations dans ce rayon : seules les {data.stations.length} plus proches sont chargées. Réduisez le rayon.</p>}
             <p className="text-xs text-muted">Source : IZIVIA via data.gouv.fr (données IRVE), relevé du {dateTime(data.chargeLe)}. Distances à vol d’oiseau.</p>
           </>}
-        </aside>
-        <div ref={carte} className="order-1 h-[55dvh] min-h-[320px] border-b border-line lg:order-2 lg:h-auto lg:min-h-0 lg:border-b-0">
+        </aside>}
+        <div ref={carte} className={`relative order-1 ${panneau ? "h-[55dvh] min-h-[320px] border-b border-line lg:order-2 lg:h-auto lg:min-h-0 lg:border-b-0" : "min-h-0 flex-1"}`}>
+          {!panneau && <div className="absolute inset-x-3 top-3 z-10 flex flex-col items-center gap-2">
+            <Button className="min-h-11 shadow" onClick={() => setCarteSeule(false)}>Recherche et filtres</Button>
+            {erreur ? <p role="alert" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-[#7A2E0E]">{erreur}</p>
+            : loading && !data && <p role="status" className="rounded-lg bg-surface px-3 py-2 text-sm text-muted shadow">Chargement des bornes…</p>}
+          </div>}
           <RechargeMap bornes={poiBornes} carburants={poiCarburants} depart={depart} cible={cible} trajet={trace ? route : null} popup={popup} onSelect={onSelect} onClose={onClose} />
         </div>
       </div>

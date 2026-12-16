@@ -18,8 +18,10 @@ const guard = requireSession();
 
 // Les positions arrivent en POST : elles n'apparaissent ni dans les URL ni dans leurs journaux, et ne sont pas enregistrées.
 recharge.post("/bornes", guard, async (req, res) => {
-  const { centre, rayon, ids } = parse(z.object({ centre: point, rayon: z.number().min(1).max(200), ids: z.array(stationId).max(500).default([]) }), req.body);
+  const { centre, rayon, ids } = parse(z.object({ centre: point.optional(), rayon: z.number().min(1).max(200), ids: z.array(stationId).max(500).default([]) }), req.body);
   const [{ stations: all, chargeLe }, direct] = await Promise.all([stations(), releves()]);
+  // Sans position (carte seule) : toutes les bornes, sans distance.
+  if (!centre) return void res.json({ chargeLe, total: all.length, stations: all.map((s) => avecDirect({ ...s, km: 0 }, direct)) });
   const wanted = new Set(ids);
   const found = all.map((s) => ({ ...s, km: distanceKm(centre, s) }))
     .filter((s) => s.km <= rayon || wanted.has(s.id))
