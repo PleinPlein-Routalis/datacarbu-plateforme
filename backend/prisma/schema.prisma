@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Space {
+  conducteur
+  flotte
+  portefeuille
+}
+
+enum RecommendationStatus {
+  a_valider
+  validee
+  refusee
+}
+
+model Account {
+  id              String           @id
+  prenom          String
+  nom             String
+  space           Space
+  roleLabel       String
+  company         String
+  companyId       String
+  photo           Bytes?
+  photoVersion    Int              @default(0)
+  createdAt       DateTime         @default(now())
+  sessions        Session[]
+  recommendations Recommendation[]
+}
+
+model Session {
+  tokenHash String   @id
+  accountId String
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+// scope = entreprise (gestionnaire de flotte) ou compte (chargé de clientèle).
+model Refuel {
+  id        Int    @id @default(autoincrement())
+  scope     String
+  client    String
+  date      String
+  vehicule  String
+  carburant String
+  litres    Float
+  montant   Float
+  cp        String?
+  km        Float?
+  ref       Float?
+
+  @@index([scope])
+}
+
+model Budget {
+  scope  String @id
+  amount Float
+}
+
+model Recommendation {
+  id         String               @id @default(uuid())
+  ownerId    String
+  owner      Account              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  source     String
+  client     String
+  texte      String
+  preuve     String
+  impact     Float?
+  statut     RecommendationStatus @default(a_valider)
+  historique Json
+  suivi      Json
+  createdAt  DateTime             @default(now())
+
+  @@unique([ownerId, source])
+}

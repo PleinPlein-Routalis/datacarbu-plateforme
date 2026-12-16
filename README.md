@@ -8,34 +8,90 @@ Application carburant de Routalis, en trois espaces selon le profil :
 
 Les prix des stations viennent en direct de data.economie.gouv.fr. Les dépenses et les clients sont calculés à partir d'un CSV de pleins importé dans l'application. Aucune donnée fictive n'est affichée.
 
-> **État actuel :** démonstration. Les comptes (mot de passe, prénom, nom, photo) sont gérés par un petit serveur Node avec une base SQLite. Les données métier (pleins, budgets, recommandations) sont encore dans le navigateur. Voir [ce qui manque pour la production](docs/integrations.md).
+> **Usage local uniquement.** Il n'y a pas de mot de passe : quiconque ouvre l'application peut entrer dans n'importe quel profil. Le frontend et l'API n'écoutent que sur `127.0.0.1`. Ne pas la mettre en ligne sans authentification (voir [docs/integrations.md](docs/integrations.md)).
 
-## Lancer
+## Technologies
 
-Il faut Node 22.13 ou plus récent. Aucune installation de dépendance.
+| Couche | Choix |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| Backend | Node.js, Express 5, API REST, validation Zod |
+| Base de données | SQLite via Prisma 6 |
+| Sessions | Cookie `HttpOnly` + `SameSite=Strict`, jeton haché en base |
+
+## Installer et lancer
+
+Il faut Node 22.13 ou plus récent. Rien d'autre à installer.
 
 ```bash
-node server.mjs
+npm run setup   # dépendances, .env, base de données, comptes
+npm run dev     # frontend + API
 ```
 
-Puis ouvrir http://localhost:8000. À la première connexion, chaque profil choisit son mot de passe.
+Puis ouvrir http://localhost:8000.
 
-La base est créée dans `data/routalis.db` (ignorée par Git) : la sauvegarder, c'est sauvegarder les comptes et les photos. Pour réinitialiser tous les comptes, arrêter le serveur et supprimer ce fichier.
+## Commandes
 
-## Tester
+| Commande | Effet |
+| --- | --- |
+| `npm run setup` | Installe et prépare la base. Rejouable sans risque |
+| `npm run dev` | Développement, avec rechargement automatique |
+| `npm run build` puis `npm start` | Version de production, en local |
+| `npm test` | Tests des calculs et de l'API |
+| `npm run typecheck` | Vérification TypeScript des deux applications |
 
-```bash
-node --test tests/*.test.mjs
-```
+`make setup`, `make dev`, `make test`… font la même chose.
 
 ## Structure
 
-| Chemin | Contenu |
-| --- | --- |
-| `site/` | Application, HTML/CSS/JS sans étape de build |
-| `site/js/calc.js` | Calculs métier (testés) |
-| `site/js/stations.js` | Accès à l'API des prix |
-| `site/js/conducteur.js`, `flotte.js`, `portefeuille.js` | Les trois espaces |
-| `server.mjs` | Serveur : fichiers statiques, comptes, sessions, photos |
-| `tests/` | Tests des calculs et du serveur |
-| `docs/` | [Feuille de route](docs/feuille-de-route.md), [intégrations](docs/integrations.md) |
+```text
+├── frontend/                 Next.js
+│   └── src/
+│       ├── app/              Pages et URL (App Router)
+│       ├── features/         Une fonctionnalité par dossier : accounts, driver, fleet, portfolio
+│       ├── components/       Composants partagés
+│       └── lib/              Client API, calculs métier, prix des stations, formatage
+├── backend/                  Express
+│   ├── prisma/               Schéma et migrations
+│   └── src/
+│       ├── routes/           Endpoints REST
+│       ├── middleware/       Session, rôles
+│       └── lib/              Base de données, validation, erreurs
+├── tests/                    Tests des calculs et de l'API
+├── scripts/                  Installation
+└── docs/                     Feuille de route, intégrations
+```
+
+Le navigateur ne parle qu'à Next.js, qui relaie `/api/*` vers Express.
+
+## API
+
+| Méthode et route | Accès | Rôle |
+| --- | --- | --- |
+| `GET /api/accounts` | public | Profils disponibles |
+| `POST /api/session` · `POST /api/logout` | public | Ouvrir, fermer une session |
+| `GET` `PUT /api/me` | connecté | Lire, modifier son profil et sa photo |
+| `GET /api/photos/:id` | public | Photo d'un profil |
+| `POST /api/accounts` | connecté | Ajouter une personne sur son métier |
+| `GET` `PUT /api/refuels` | flotte, portefeuille | Pleins importés |
+| `GET` `PUT /api/budget` | flotte | Budget mensuel |
+| `GET` `POST /api/recommendations` | portefeuille | Lister, créer |
+| `PATCH /api/recommendations/:id` | portefeuille | Valider, refuser, rouvrir, commenter, suivre |
+| `POST /api/recommendations/import` | portefeuille | Reprise depuis l'ancienne version |
+
+Le périmètre des données (entreprise ou compte) est toujours déduit de la session, jamais de la requête.
+
+## Configuration
+
+`npm run setup` crée `.env` à partir de [.env.example](.env.example) : emplacement de la base et port de l'API. `.env` n'est pas versionné. Le port de l'API est pris en compte au build du frontend : relancer `npm run build` après l'avoir changé.
+
+## Données
+
+Tout est dans `data/pleinplein.db` (ignoré par Git) : sauvegarder ce fichier, c'est sauvegarder l'application.
+
+**Depuis l'ancienne version :**
+
+- comptes, noms et photos : repris de `data/routalis.db` au premier `npm run setup`, si ce fichier est présent dans le dossier du projet ;
+- pleins, budget, recommandations (auparavant dans le navigateur) : envoyés en base automatiquement à la première ouverture de chaque profil, **dans le même navigateur et à la même adresse** (`http://localhost:8000`).
+
+Rien n'est effacé : ni l'ancienne base, ni les données du navigateur.

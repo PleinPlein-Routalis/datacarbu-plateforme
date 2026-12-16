@@ -1,2 +1,10 @@
-# Base locale : comptes, mots de passe hachés, photos
+# Base locale : comptes, photos, pleins, budgets, recommandations
 data/
+
+.env
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
