@@ -1,5 +1,6 @@
 // Comptes : écran de sélection des profils, connexion, et « Mon compte » (prénom, nom, photo).
 import { h, avatar, fullName, logo } from "./ui.js";
+import { groupBy } from "./calc.js";
 
 async function api(method, path, body) {
   let res;
@@ -18,49 +19,75 @@ async function api(method, path, body) {
 let user = null;
 export const current = () => user;
 export async function loadSession() {
-  try { user = await api("GET", "/api/moi"); } catch { user = null; }
+  try {
+    user = await api("GET", "/api/moi");
+    localStorage.setItem(lastKey(user.route), user.id);
+  } catch { /* non connecté, ou stockage bloqué */ }
 }
 export async function logout() {
   await api("POST", "/api/deconnexion", {});
   user = null;
 }
 
-function askPassword(account) {
-  const creating = account.aCreerMotDePasse;
-  const error = h("p", { class: "form-error", role: "alert" });
-  const input = h("input", { type: "password", required: true, minlength: creating ? 8 : null, autocomplete: creating ? "new-password" : "current-password" });
-  const dialog = h("dialog", { class: "login-dialog", "aria-labelledby": "login-title" },
-    h("form", { onsubmit: async (e) => {
-      e.preventDefault();
-      error.textContent = "";
-      try {
-        user = await api("POST", "/api/connexion", { id: account.id, motDePasse: input.value });
-        dialog.close();
-        location.hash = `#/${user.route}`;
-      } catch (err) { error.textContent = err.message; }
-    } },
-      avatar(account, "lg"),
-      h("h2", { id: "login-title" }, fullName(account)),
-      h("p", { class: "muted" }, account.roleLabel),
-      h("label", { class: "field" }, h("span", {}, creating ? "Première connexion : choisissez un mot de passe (8 caractères minimum)" : "Mot de passe"), input),
-      error,
-      h("div", { class: "dialog-actions" },
-        h("button", { class: "btn", type: "button", onclick: () => dialog.close() }, "Annuler"),
-        h("button", { class: "btn primary" }, creating ? "Créer et entrer" : "Se connecter"))));
+// Changement de compte : on recharge la page pour qu'aucun état en mémoire ne passe d'une personne à l'autre.
+function enter(account) {
+  location.hash = `#/${account.route}`;
+  location.reload();
+}
+async function connect(account) {
+  if (user?.id === account.id) return void (location.hash = `#/${user.route}`);
+  try {
+    enter(await api("POST", "/api/connexion", { id: account.id }));
+  } catch (err) { alert(err.message); }
+}
+
+function chooseAccount(accounts) {
+  const dialog = h("dialog", { class: "account-dialog", "aria-labelledby": "choose-title" },
+    h("h2", { id: "choose-title" }, accounts[0].roleLabel),
+    h("p", { class: "muted" }, "Qui êtes-vous ?"),
+    h("div", { class: "account-list" }, accounts.map((a) => h("button", { type: "button", onclick: () => connect(a) }, avatar(a), h("span", {}, fullName(a))))),
+    h("div", { class: "dialog-actions" }, h("button", { class: "btn", type: "button", onclick: () => dialog.close() }, "Annuler")));
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();
 }
 
+// Dernier compte utilisé sur cet appareil, par métier : sert seulement à choisir le nom affiché sur la carte.
+const lastKey = (route) => `routalis:dernier:${route}`;
+function profileCard(accounts) {
+  let last = null;
+  try { last = localStorage.getItem(lastKey(accounts[0].route)); } catch { /* stockage bloqué */ }
+  const shown = accounts.find((a) => a.id === last) ?? accounts[0], others = accounts.length - 1;
+  return h("button", { type: "button", class: "profile-card", onclick: () => (others ? chooseAccount(accounts) : connect(shown)) },
+    avatar(shown, "xl"), h("span", { class: "profile-role" }, shown.roleLabel),
+    h("span", { class: "profile-name" }, fullName(shown), others > 0 && ` · +${others} compte${others > 1 ? "s" : ""}`));
+}
+
 export function home() {
   const grid = h("div", { class: "profiles" });
-  const fill = () => api("GET", "/api/comptes").then(
-    (accounts) => grid.replaceChildren(...accounts.map((a) => h("button", { type: "button", class: "profile-card",
-      onclick: () => (user?.id === a.id ? (location.hash = `#/${user.route}`) : askPassword(a)) },
-      avatar(a, "xl"), h("span", { class: "profile-role" }, a.roleLabel), h("span", { class: "profile-name" }, fullName(a))))),
+  api("GET", "/api/comptes").then(
+    (accounts) => {
+      const byRoute = groupBy(accounts, (a) => a.route);
+      grid.replaceChildren(...[...byRoute.values()].map(profileCard));
+    },
     (err) => grid.replaceChildren(h("div", { class: "notice", role: "alert" }, err.message)));
-  fill();
   return h("main", { class: "home" }, h("h1", { class: "sr-only" }, "Choisir un profil"), grid);
+}
+
+function newAccountForm(done) {
+  const prenom = h("input", { required: true, maxlength: 60 }), nom = h("input", { required: true, maxlength: 60 });
+  const error = h("p", { class: "form-error", role: "alert" });
+  return h("form", { class: "account-form", onsubmit: async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    try { enter(await api("POST", "/api/comptes", { prenom: prenom.value, nom: nom.value })); }
+    catch (err) { error.textContent = err.message; }
+  } },
+    h("h2", {}, `Nouveau compte · ${user.roleLabel}`),
+    h("label", { class: "field" }, h("span", {}, "Prénom"), prenom),
+    h("label", { class: "field" }, h("span", {}, "Nom"), nom),
+    error,
+    h("div", { class: "dialog-actions" }, h("button", { class: "btn", type: "button", onclick: done }, "Annuler"), h("button", { class: "btn primary" }, "Créer le compte")));
 }
 
 const SIZE = 512;
@@ -132,7 +159,9 @@ function editor(done) {
 export function account() {
   const card = h("div", { class: "account-card" });
   const view = () => card.replaceChildren(avatar(user, "xl"), h("h1", {}, fullName(user)), h("p", { class: "muted" }, user.roleLabel),
-    h("button", { class: "btn primary", type: "button", onclick: () => card.replaceChildren(editor(view)) }, "Modifier mon profil"));
+    h("div", { class: "dialog-actions" },
+      h("button", { class: "btn primary", type: "button", onclick: () => card.replaceChildren(editor(view)) }, "Modifier mon profil"),
+      h("button", { class: "btn", type: "button", onclick: () => card.replaceChildren(newAccountForm(view)) }, "Ajouter une personne sur ce métier")));
   view();
   return h("div", { class: "account" },
     h("header", { class: "desk-head" }, logo(),

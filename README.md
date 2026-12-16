@@ -8,7 +8,7 @@ Application carburant de Routalis, en trois espaces selon le profil :
 
 Les prix des stations viennent en direct de data.economie.gouv.fr. Les dépenses et les clients sont calculés à partir d'un CSV de pleins importé dans l'application. Aucune donnée fictive n'est affichée.
 
-> **État actuel :** démonstration. Les comptes (mot de passe, prénom, nom, photo) sont gérés par un petit serveur Node avec une base SQLite. Les données métier (pleins, budgets, recommandations) sont encore dans le navigateur. Voir [ce qui manque pour la production](docs/integrations.md).
+> **État actuel :** démonstration. Les comptes (prénom, nom, photo), sans mot de passe, sont gérés par un petit serveur Node avec une base SQLite. Les données métier (pleins, budgets, recommandations) sont encore dans le navigateur. Voir [ce qui manque pour la production](docs/integrations.md).
 
 ## Lancer
 
@@ -18,7 +18,7 @@ Il faut Node 22.13 ou plus récent. Aucune installation de dépendance.
 node server.mjs
 ```
 
-Puis ouvrir http://localhost:8000. À la première connexion, chaque profil choisit son mot de passe.
+Puis ouvrir http://localhost:8000. On clique sur un profil pour entrer, sans mot de passe. Une deuxième personne sur le même métier s’ajoute depuis « Mon compte ».
 
 La base est créée dans `data/routalis.db` (ignorée par Git) : la sauvegarder, c'est sauvegarder les comptes et les photos. Pour réinitialiser tous les comptes, arrêter le serveur et supprimer ce fichier.
 

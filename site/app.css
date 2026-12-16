@@ -37,18 +37,22 @@ a { color: var(--accent-hover); }
 
 /* Avatars */
 .avatar { display: inline-grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--dark); color: #fff; font-size: .8125rem; font-weight: 700; }
-.avatar.lg { width: 88px; height: 88px; font-size: 1.6rem; }
+/* Image de référence fournie, non retouchée : cadrée sur son disque. */
+.avatar.default { background: #fff url(avatar-defaut.png) 52.3% 59.3% / 142.5% no-repeat; }
 .avatar.xl { width: 160px; height: 160px; font-size: 2.75rem; }
 @media (max-width: 960px) { .profile-card .avatar.xl { width: 104px; height: 104px; font-size: 1.9rem; } }
 @media (max-width: 420px) { .profile-card .avatar.xl { width: 80px; height: 80px; font-size: 1.5rem; } .profile-role { font-size: 1.2rem; } }
 
 /* Connexion et compte */
-.login-dialog { border: 0; border-radius: 20px; padding: 1.75rem; width: min(400px, calc(100vw - 2rem)); color: var(--ink); }
-.login-dialog::backdrop { background: rgb(17 24 39 / .5); }
-.login-dialog form { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.login-dialog h2 { margin: 1rem 0 0; font-size: 1.25rem; }
-.login-dialog p { margin: .25rem 0 1.25rem; }
-.login-dialog .field, .account-form .field { align-self: stretch; text-align: left; }
+.account-dialog { border: 0; border-radius: 20px; padding: 1.75rem; width: min(400px, calc(100vw - 2rem)); color: var(--ink); }
+.account-dialog::backdrop { background: rgb(17 24 39 / .5); }
+.account-dialog h2 { margin: 0; font-size: 1.25rem; text-align: center; }
+.account-dialog p { margin: .25rem 0 1.25rem; text-align: center; }
+.account-list { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 1rem; }
+.account-list button { display: flex; align-items: center; gap: .75rem; min-height: 56px; padding: .5rem .75rem; text-align: left; font-weight: 600; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.account-list button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.account-form h2 { font-size: 1.125rem; margin: 0 0 1.25rem; }
+.account-form .field { align-self: stretch; text-align: left; }
 .form-error { color: var(--bad); font-size: .8125rem; font-weight: 600; }
 .form-error:empty { display: none; }
 .dialog-actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: .5rem; }
@@ -56,7 +60,7 @@ a { color: var(--accent-hover); }
 .account main { padding: 1.5rem 1rem; }
 .account-card { max-width: 480px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 2rem 1.5rem; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .account-card h1 { font-size: 1.5rem; margin: 1.25rem 0 0; overflow-wrap: anywhere; max-width: 100%; }
-.account-card > p { margin: .25rem 0 1.5rem; }
+.account-card > p { margin: .25rem 0 1rem; }
 .account-form { align-self: stretch; display: flex; flex-direction: column; }
 .account-form .field input:not([type=range]) { min-height: 44px; font-size: 1rem; }
 .account-form input[type=range] { accent-color: var(--accent); min-height: 32px; padding: 0; border: 0; }

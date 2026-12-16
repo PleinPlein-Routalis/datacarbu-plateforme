@@ -36,7 +36,7 @@ export function avatar(u, size = "") {
   const cls = `avatar ${size}`.trim();
   return u.photo
     ? h("img", { class: cls, src: u.photo, alt: "" })
-    : h("span", { class: cls, "aria-hidden": "true" }, (u.prenom[0] + u.nom[0]).toUpperCase());
+    : h("span", { class: `${cls} default`, "aria-hidden": "true" });
 }
 
 export const logo = () => h("span", { class: "logo" }, h("span", { class: "logo-mark" }, "P"), "Plein", h("b", {}, "Plein."));

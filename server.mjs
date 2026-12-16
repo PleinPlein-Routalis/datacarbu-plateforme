@@ -1,7 +1,7 @@
 // Serveur Routalis : fichiers de site/ + comptes utilisateurs (SQLite). Node ≥ 22.13, aucune dépendance.
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
-import { randomBytes, scryptSync, timingSafeEqual, createHash } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = join(here, "site");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png" };
 const SESSION_DAYS = 30, MAX_PHOTO = 1024 * 1024, COOKIE = "routalis_session";
 
 // Comptes initiaux. Le rôle et l'entreprise ne sont modifiables par aucune route de l'API.
@@ -26,7 +26,7 @@ function openDb(path) {
     CREATE TABLE IF NOT EXISTS comptes (
       id TEXT PRIMARY KEY, prenom TEXT NOT NULL, nom TEXT NOT NULL,
       route TEXT NOT NULL, role_label TEXT NOT NULL, company TEXT NOT NULL, company_id TEXT NOT NULL,
-      mot_de_passe TEXT, photo BLOB, photo_version INTEGER NOT NULL DEFAULT 0);
+      photo BLOB, photo_version INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions (
       jeton TEXT PRIMARY KEY, compte TEXT NOT NULL REFERENCES comptes(id), expire INTEGER NOT NULL);
   `);
@@ -36,15 +36,6 @@ function openDb(path) {
 }
 
 const sha = (t) => createHash("sha256").update(t).digest("hex");
-function hashPassword(pw) {
-  const salt = randomBytes(16);
-  return `${salt.toString("hex")}:${scryptSync(pw, salt, 64).toString("hex")}`;
-}
-function checkPassword(pw, stored) {
-  const [salt, key] = stored.split(":");
-  return timingSafeEqual(scryptSync(pw, Buffer.from(salt, "hex"), 64), Buffer.from(key, "hex"));
-}
-
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -80,7 +71,7 @@ function decodePhoto(v) {
 const publicAccount = (a) => ({ id: a.id, prenom: a.prenom, nom: a.nom, roleLabel: a.role_label,
   photo: a.photo_version && a.has_photo ? `/api/photos/${a.id}?v=${a.photo_version}` : null });
 const ownAccount = (a) => ({ ...publicAccount(a), route: a.route, company: a.company, companyId: a.company_id });
-const COLS = "id, prenom, nom, route, role_label, company, company_id, mot_de_passe, photo_version, photo IS NOT NULL AS has_photo";
+const COLS = "id, prenom, nom, route, role_label, company, company_id, photo_version, photo IS NOT NULL AS has_photo";
 
 export function createApp(dbPath) {
   const db = openDb(dbPath);
@@ -98,11 +89,20 @@ export function createApp(dbPath) {
   }
   const cookie = (value, maxAge) => `${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 
+  function openSession(req, res, a) {
+    const old = token(req), t = randomBytes(32).toString("hex");
+    db.prepare("DELETE FROM sessions WHERE expire <= ? OR jeton = ?").run(Date.now(), old ? sha(old) : "");
+    db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(sha(t), a.id, Date.now() + SESSION_DAYS * 86400000);
+    return json(res, 200, ownAccount(a), { "Set-Cookie": cookie(t, SESSION_DAYS * 86400) });
+  }
+
   async function api(req, res, path) {
+    // Sans mot de passe, l'API ne répond qu'aux pages ouvertes en local (protège du DNS rebinding).
+    if (!process.env.HOST && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? "")) throw new HttpError(403, "Accès local uniquement.");
     const route = `${req.method} ${path}`;
     if (route === "GET /api/comptes") {
       return json(res, 200, db.prepare(`SELECT ${COLS} FROM comptes ORDER BY rowid`).all()
-        .map((a) => ({ ...publicAccount(a), aCreerMotDePasse: !a.mot_de_passe })));
+        .map((a) => ({ ...publicAccount(a), route: a.route })));
     }
     const photo = /^\/api\/photos\/([\w-]+)$/.exec(path);
     if (req.method === "GET" && photo) {
@@ -113,17 +113,19 @@ export function createApp(dbPath) {
     }
     if (route === "POST /api/connexion") {
       const body = await readJson(req);
-      const a = byId(body.id), pw = body.motDePasse;
-      if (!a || typeof pw !== "string" || pw.length > 200) throw new HttpError(401, "Mot de passe incorrect.");
-      if (!a.mot_de_passe) {
-        if (pw.length < 8) throw new HttpError(400, "Choisissez un mot de passe d’au moins 8 caractères.");
-        db.prepare("UPDATE comptes SET mot_de_passe = ? WHERE id = ? AND mot_de_passe IS NULL").run(hashPassword(pw), a.id);
-      }
-      if (!checkPassword(pw, byId(a.id).mot_de_passe)) throw new HttpError(401, "Mot de passe incorrect.");
-      const t = randomBytes(32).toString("hex");
-      db.prepare("DELETE FROM sessions WHERE expire <= ?").run(Date.now());
-      db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(sha(t), a.id, Date.now() + SESSION_DAYS * 86400000);
-      return json(res, 200, ownAccount(a), { "Set-Cookie": cookie(t, SESSION_DAYS * 86400) });
+      // Sans mot de passe : choisir un compte ouvre une session limitée à ce compte.
+      const a = byId(body.id);
+      if (!a) throw new HttpError(404, "Compte introuvable.");
+      return openSession(req, res, a);
+    }
+    if (route === "POST /api/comptes") {
+      // Nouveau compte personnel : le métier vient de la session, et ses données ont leur propre espace.
+      const me = sessionAccount(req);
+      const body = await readJson(req);
+      const id = `u-${randomBytes(8).toString("hex")}`;
+      db.prepare("INSERT INTO comptes (id, prenom, nom, route, role_label, company, company_id) VALUES (?,?,?,?,?,?,?)")
+        .run(id, cleanName(body.prenom, "Prénom"), cleanName(body.nom, "Nom"), me.route, me.role_label, me.company, id);
+      return openSession(req, res, byId(id));
     }
     if (route === "POST /api/deconnexion") {
       await readJson(req);

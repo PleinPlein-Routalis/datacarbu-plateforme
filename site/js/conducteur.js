@@ -5,11 +5,13 @@ import * as data from "./stations.js";
 import { current } from "./compte.js";
 
 const state = {
-  fuel: store("conducteur.fuel", "Gazole"), radius: store("conducteur.radius", 5), sun: store("conducteur.soleil", false),
+  fuel: "Gazole", radius: 5, sun: false,
   place: null, // { lat, lng, label }
   status: "loading", geo: "", view: "liste", selected: null,
 };
 let root, map, mapBox, markers;
+// Préférences propres à chaque compte.
+const pref = (name) => `conducteur.${name}:${current().id}`;
 
 const gps = (s) => `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
 
@@ -127,7 +129,7 @@ function render() {
   root.className = state.sun ? "drv sun" : "drv";
   root.replaceChildren(
     h("header", { class: "drv-head" }, logo(),
-      h("button", { type: "button", "aria-pressed": String(state.sun), onclick: () => { state.sun = !state.sun; save("conducteur.soleil", state.sun); render(); } }, "Plein soleil"),
+      h("button", { type: "button", "aria-pressed": String(state.sun), onclick: () => { state.sun = !state.sun; save(pref("soleil"), state.sun); render(); } }, "Plein soleil"),
       h("a", { href: "#/deconnexion" }, "Quitter"),
       h("a", { class: "drv-me", href: "#/compte", "aria-label": "Mon compte" }, avatar(current()))),
     h("div", { class: "drv-controls" },
@@ -137,9 +139,9 @@ function render() {
         h("button", { type: "submit" }, "OK")),
       h("p", { class: "drv-where", role: "status" }, state.geo || (state.place ? `Position : ${state.place.label}` : "Position non définie")),
       h("div", { class: "chips", role: "group", "aria-label": "Carburant" }, FUELS.map((f) =>
-        h("button", { type: "button", "aria-pressed": String(f === state.fuel), onclick: () => { state.fuel = f; state.selected = null; save("conducteur.fuel", f); drawMarkers(); render(); } }, f))),
+        h("button", { type: "button", "aria-pressed": String(f === state.fuel), onclick: () => { state.fuel = f; state.selected = null; save(pref("fuel"), f); drawMarkers(); render(); } }, f))),
       h("div", { class: "chips", role: "group", "aria-label": "Distance maximale" }, [3, 5, 10, 25].map((r) =>
-        h("button", { type: "button", "aria-pressed": String(r === state.radius), onclick: () => { state.radius = r; save("conducteur.radius", r); render(); } }, `${r} km`))),
+        h("button", { type: "button", "aria-pressed": String(r === state.radius), onclick: () => { state.radius = r; save(pref("radius"), r); render(); } }, `${r} km`))),
       h("div", { class: "seg" },
         h("button", { type: "button", "aria-pressed": String(state.view === "liste"), onclick: () => { state.view = "liste"; render(); } }, "Stations"),
         h("button", { type: "button", "aria-pressed": String(state.view === "carte"), onclick: showMap }, "Carte"))),
@@ -155,6 +157,7 @@ export function conducteur() {
   root = h("div", {});
   mapBox ??= h("div", { class: "map" });
   state.view = "liste";
+  state.fuel = store(pref("fuel"), "Gazole"); state.radius = store(pref("radius"), 5); state.sun = store(pref("soleil"), false);
   queueMicrotask(() => { refresh(false); if (!state.place) locate(); });
   return root;
 }
