@@ -69,6 +69,10 @@ Le navigateur ne parle qu'à Next.js, qui relaie `/api/*` vers Express.
 | Méthode et route | Accès | Rôle |
 | --- | --- | --- |
 | `POST /api/admin/session` · `POST /api/admin/logout` | public (code requis pour ouvrir) | Ouvrir, fermer la session administrateur |
+| `POST /api/bornes` · `POST /api/bornes/classement` | connecté | Bornes autour d'un point, classement de stations |
+| `POST /api/itineraire` | connecté | Distance, durée et tracé entre deux points |
+| `GET/PUT /api/favoris` | connecté | Bornes favorites du compte |
+| `GET/DELETE /api/me/donnees` · `DELETE /api/me` | connecté | Export, effacement des données, suppression du compte |
 | `GET /api/overview` | administrateur | État et compteurs, pour les pages `/backend` |
 | `GET /api/accounts` | public | Profils disponibles |
 | `POST /api/session` · `POST /api/logout` | public | Ouvrir, fermer une session |
@@ -88,6 +92,24 @@ Le périmètre des données (entreprise ou compte) est toujours déduit de la se
 `npm run setup` crée `.env` à partir de [.env.example](.env.example) : adresse de la base et port de l'API. Pour utiliser un autre serveur PostgreSQL, changer `DATABASE_URL` et mettre `DATABASE_EMBEDDED=false`. `.env` n'est pas versionné. Le port de l'API est pris en compte au build du frontend : relancer `npm run build` après l'avoir changé.
 
 Si `API_KEY` est renseignée dans `.env`, Next.js l'ajoute côté serveur à chaque appel et Express refuse les appels qui ne la portent pas. Elle n'est jamais envoyée au navigateur.
+
+## Recharge électrique
+
+La page `/recharge` (lien depuis les trois espaces) affiche les bornes IZIVIA sur une carte : recherche par ville, adresse ou position, filtres, itinéraires, comparaison de stations, favoris, exports CSV et PDF.
+
+| Besoin | Source | Clé |
+| --- | --- | --- |
+| Bornes | [Catalogue IZIVIA (EDF Open Data)](https://opendata.edf.fr/datasets/catalogue-des-donnees-izivia-des-bornes-electriques-de-recharge), qui renvoie vers des CSV IRVE sur data.gouv.fr | aucune |
+| Itinéraires, recherche de lieux | [IGN Géoplateforme](https://geoservices.ign.fr) | aucune |
+| Fond de carte | OpenStreetMap (voir sa [politique d'usage](https://operations.osmfoundation.org/policies/tiles/) avant une mise en ligne) | aucune |
+
+- Le serveur télécharge les bornes au premier usage, les met en cache dans `data/izivia.json` et les actualise après 24 h. Si la source est en panne, le dernier relevé reste servi.
+- Les données IRVE sont **statiques** : aucune disponibilité en temps réel n'est affichée.
+- Le niveau de trafic est une **estimation d'après le jour et l'heure**, le risque d'attente une **estimation d'après le nombre de points de charge**. Pour brancher une API de trafic, remplacer `trafic()` dans `backend/src/lib/trajets.ts`.
+
+## Données personnelles
+
+« Mon compte » permet de télécharger ses données, de les effacer ou de supprimer son compte. La politique de confidentialité est sur `/confidentialite`.
 
 ## Back-office
 
