@@ -16,6 +16,7 @@ const sections: [string, string[]][] = [
   ["Services extérieurs appelés", [
     "IGN Géoplateforme : reçoit les adresses recherchées et, pour un trajet, les coordonnées de départ et d’arrivée.",
     "OpenStreetMap : fournit les fonds de carte et reçoit votre adresse IP ainsi que la zone affichée.",
+    "TomTom, uniquement si cette installation a activé le trafic en temps réel : le serveur lui envoie les coordonnées de départ et d’arrivée des itinéraires calculés.",
     "data.economie.gouv.fr : fournit les prix des carburants et reçoit votre adresse IP.",
     "data.gouv.fr et opendata.edf.fr : fournissent les bornes IZIVIA. Ils sont appelés par le serveur, sans aucune donnée vous concernant.",
   ]],

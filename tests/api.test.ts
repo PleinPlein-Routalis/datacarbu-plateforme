@@ -40,9 +40,15 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
   process.env.DATABASE_URL = env.DATABASE_URL;
   process.env.IZIVIA_CACHE = join(dir, "izivia.json");
   writeFileSync(process.env.IZIVIA_CACHE, JSON.stringify({ chargeLe: Date.now(), sourcesEnEchec: 0, stations: [
-    { id: "FRTEST1", nom: "Test Toulon", adresse: "", lat: 43.121, lng: 5.931, points: 4, puissanceMax: 50, connecteurs: [] },
-    { id: "FRTEST2", nom: "Test Lille", adresse: "", lat: 50.63, lng: 3.06, points: 1, puissanceMax: 22, connecteurs: [] },
+    { id: "FRTEST1", nom: "Test Toulon", adresse: "", lat: 43.121, lng: 5.931, points: 4, puissanceMax: 50, connecteurs: [], pdc: ["FRTESTP1", "FRTESTP2"] },
+    { id: "FRTEST2", nom: "Test Lille", adresse: "", lat: 50.63, lng: 3.06, points: 1, puissanceMax: 22, connecteurs: [], pdc: [] },
   ] }));
+  // Disponibilité en direct : servie localement, aucun appel réseau dans les tests.
+  const network = globalThis.fetch;
+  globalThis.fetch = async (input, init) => String(input).startsWith("https://proxy.transport.data.gouv.fr/")
+    ? new Response(`id_pdc_itinerance,etat_pdc,occupation_pdc,horodatage\nFRTESTP1,en_service,libre,${new Date().toISOString()}\nFRTESTP2,en_service,occupe,${new Date().toISOString()}`)
+    : network(input, init);
+  t.after(() => { globalThis.fetch = network; });
   const { app } = await import("../backend/src/app.ts");
   const { db } = await import("../backend/src/lib/db.ts");
   const server = app.listen(0, "127.0.0.1");
@@ -189,6 +195,7 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
     const me = await login("u-claire");
     const res = await call("POST", "/bornes", { centre, rayon: 10 }, me);
     assert.deepEqual([res.status, res.data.total, res.data.stations[0].id], [200, 1, "FRTEST1"]);
+    assert.deepEqual([res.data.stations[0].direct.libres, res.data.stations[0].direct.occupes, "pdc" in res.data.stations[0]], [1, 1, false]);
     assert.equal((await call("POST", "/bornes", { centre: { lat: 999, lng: 0 }, rayon: 10 }, me)).status, 400);
     const real = globalThis.fetch;
     let down = false;
@@ -199,7 +206,7 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
     };
     try {
       const ok = await call("POST", "/itineraire", { de: centre, vers: { lat: 43.13, lng: 5.94 } }, me);
-      assert.deepEqual(ok.data, { km: 3.2, minutes: 7, trace: [[43.12, 5.93], [43.13, 5.94]] });
+      assert.deepEqual(ok.data, { km: 3.2, minutes: 7, trace: [[43.12, 5.93], [43.13, 5.94]], minutesTrafic: null });
       const rank = await call("POST", "/bornes/classement", { de: centre, ids: ["FRTEST1", "inconnue"] }, me);
       assert.deepEqual([rank.status, rank.data.classement.length, rank.data.trafic.source], [200, 1, "estimation"]);
       down = true;

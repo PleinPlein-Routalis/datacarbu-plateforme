@@ -1,5 +1,5 @@
 // Bornes IZIVIA : le catalogue EDF liste des jeux data.gouv.fr, chacun publiant un CSV au schéma IRVE statique.
-// Données publiques, sans clé. Aucune disponibilité en temps réel n'y figure.
+// Données publiques, sans clé. La disponibilité en direct vient d'une autre source (disponibilite.ts), rapprochée par id de point de charge.
 import { parse } from "csv-parse/sync";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ export type Station = {
   id: string; nom: string; adresse: string; lat: number; lng: number;
   reseau: string; operateur: string; points: number; puissanceMax: number | null; connecteurs: string[];
   gratuit: boolean | null; cb: boolean | null; horaires: string; acces: string; pmr: string;
-  implantation: string; tarif: string; maj: string;
+  implantation: string; tarif: string; maj: string; pdc: string[];
 };
 type Snapshot = { chargeLe: number; sourcesEnEchec: number; stations: Station[] };
 
@@ -49,10 +49,11 @@ export function toStations(csvs: string[]): Station[] {
     if (!s) stations.set(id, s = {
       id, ...at, nom: r.nom_station || r.nom_enseigne || "Station de recharge", adresse: r.adresse_station || "",
       reseau: r.nom_enseigne || "", operateur: r.nom_operateur || "", points: 0, puissanceMax: null, connecteurs: [],
-      gratuit: bool(r.gratuit), cb: bool(r.paiement_cb), horaires: r.horaires || "", acces: r.condition_acces || "",
+      pdc: [], gratuit: bool(r.gratuit), cb: bool(r.paiement_cb), horaires: r.horaires || "", acces: r.condition_acces || "",
       pmr: r.accessibilite_pmr || "", implantation: r.implantation_station || "", tarif: r.tarification || "", maj: r.date_maj || "",
     });
     s.points++;
+    if (r.id_pdc_itinerance) s.pdc.push(r.id_pdc_itinerance);
     let kw = Number(r.puissance_nominale);
     if (kw > 1000) kw /= 1000; // certains exports sont en watts
     if (kw > 0) s.puissanceMax = Math.max(s.puissanceMax ?? 0, kw);
@@ -108,7 +109,8 @@ function refresh() {
 export async function stations(): Promise<Snapshot> {
   snapshot ??= await readFile(file(), "utf8").then((t) => JSON.parse(t) as Snapshot, () => null);
   if (!snapshot) await (running ?? refresh());
-  else if (Date.now() - snapshot.chargeLe > TTL_MS && Date.now() - lastTry > RETRY_MS) void refresh();
+  // Un cache écrit par une version antérieure n'a pas les points de charge : il est renouvelé aussi.
+  else if ((Date.now() - snapshot.chargeLe > TTL_MS || !snapshot.stations[0]?.pdc) && Date.now() - lastTry > RETRY_MS) void refresh();
   if (!snapshot) throw new HttpError(503, "Les données des bornes IZIVIA sont indisponibles pour le moment. Réessayez dans quelques minutes.");
   return snapshot;
 }

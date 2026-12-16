@@ -10,6 +10,7 @@ import { dateTime, n1 } from "@/lib/format";
 import { geocode, type Place } from "@/lib/geocode";
 import { SessionGate } from "@/lib/session";
 import { useStations } from "@/lib/stations";
+import { disponibilite } from "./disponibilite";
 import { exportCsv, exportPdf, tableItineraire, tableStations } from "./exports";
 
 const RechargeMap = dynamic(() => import("./map"), { ssr: false, loading: () => <p className="p-4 text-sm text-muted">Chargement de la carte…</p> });
@@ -156,7 +157,7 @@ function View({ user }: { user: Me }) {
             ["Gratuit", borneCible.gratuit === null ? "" : borneCible.gratuit ? "Oui" : "Non"], ["Carte bancaire", borneCible.cb === null ? "" : borneCible.cb ? "Oui" : "Non"],
             ["PMR", borneCible.pmr], ["Implantation", borneCible.implantation], ["Mise à jour", borneCible.maj]] as const)
             .map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="font-semibold">{v || "Non renseigné"}</dd></div>)}
-          <dt className="text-muted">Disponibilité</dt><dd className="font-semibold text-warn">Non fournie en temps réel</dd>
+          <dt className="text-muted">Disponibilité</dt><dd className={`font-semibold ${borneCible.direct ? "" : "text-warn"}`}>{disponibilite(borneCible)}</dd>
         </dl>
       )}
       <Button variant="primary" className="min-h-11" disabled={!route} onClick={() => { setTrace(true); setPopupOuverte(false); }}>Voir l’itinéraire</Button>
@@ -196,7 +197,9 @@ function View({ user }: { user: Me }) {
             <section aria-label="Itinéraire" className="flex flex-col gap-2 rounded-2xl border-2 border-accent p-3">
               <div className="flex items-baseline gap-3"><strong className="text-2xl font-extrabold">{duree(route.minutes)}</strong><span className="font-bold">{n1(route.km)} km par la route</span></div>
               <p className="text-sm text-muted">{depart.label} → {cible.label}</p>
-              <p className="text-xs text-muted">Durée calculée par l’IGN, sans trafic en temps réel.</p>
+              {route.minutesTrafic === null
+                ? <p className="text-xs text-muted">Durée calculée par l’IGN, sans trafic en temps réel.</p>
+                : <p className="text-xs"><strong>{duree(route.minutesTrafic)} avec le trafic en ce moment</strong> <span className="text-muted">(TomTom). Tracé et durée de base : IGN.</span></p>}
               <Externe p={cible} />
               <div className="grid grid-cols-3 gap-2">
                 <Button className="min-h-11" onClick={() => exportCsv(tableItineraire(depart, cible, route))}>CSV</Button>
@@ -252,7 +255,7 @@ function View({ user }: { user: Me }) {
               <section aria-label="Stations recommandées" className="flex flex-col gap-2 rounded-2xl bg-bg p-3">
                 <div className="flex items-center gap-2"><h2 className="mr-auto text-sm font-extrabold">Stations recommandées</h2>
                   <button type="button" className="min-h-11 text-xs font-bold underline" onClick={() => setClassement(null)}>Fermer</button></div>
-                <p className="text-xs text-muted">Trafic probable : <strong>{classement.trafic.niveau}</strong>. C’est une estimation d’après le jour et l’heure, pas une mesure. Le risque d’attente est estimé d’après le nombre de points de charge.</p>
+                <p className="text-xs text-muted">{classement.trafic.source === "tomtom" ? "Durées calculées avec le trafic en temps réel (TomTom)." : <>Trafic probable : <strong>{classement.trafic.niveau}</strong>. C’est une estimation d’après le jour et l’heure, pas une mesure.</>} Le risque d’attente est estimé d’après le dernier relevé de disponibilité ou, à défaut, le nombre de points de charge.</p>
                 {classement.sansItineraire > 0 && <p className="text-xs text-warn">{classement.sansItineraire} station(s) non classée(s) : itinéraire indisponible.</p>}
                 {!classement.classement.length && <p className="text-sm text-muted">Aucun itinéraire n’a pu être calculé. Réessayez.</p>}
                 <ol className="flex flex-col gap-2">
@@ -262,8 +265,8 @@ function View({ user }: { user: Me }) {
                       <dl className="my-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
                         <dt className="text-muted">Distance</dt><dd className="font-bold">{n1(c.km)} km</dd>
                         <dt className="text-muted">Trajet sans trafic</dt><dd className="font-bold">{duree(c.minutes)}</dd>
-                        <dt className="text-muted">Trajet estimé maintenant</dt><dd className="font-bold">≈ {duree(c.minutesAvecTrafic)}</dd>
-                        <dt className="text-muted">Disponibilité</dt><dd className="font-bold">inconnue</dd>
+                        <dt className="text-muted">{classement.trafic.source === "tomtom" ? "Trajet avec trafic" : "Trajet estimé maintenant"}</dt><dd className="font-bold">≈ {duree(c.minutesAvecTrafic)}</dd>
+                        <dt className="text-muted">Disponibilité</dt><dd className="font-bold">{disponibilite(c.station)}</dd>
                         <dt className="text-muted">Risque d’attente (estimé)</dt><dd className="font-bold">{c.attente}</dd>
                       </dl>
                       <p className="text-xs text-muted">{c.explication}</p>
@@ -287,6 +290,7 @@ function View({ user }: { user: Me }) {
                       <strong className="text-sm">{s.nom}</strong>
                       <span className="text-muted">{s.adresse}</span>
                       <span>{s.points} point{s.points > 1 ? "s" : ""}{s.puissanceMax ? ` · ${n1(s.puissanceMax)} kW` : ""}{s.connecteurs.length ? ` · ${s.connecteurs.join(", ")}` : ""}</span>
+                      {s.direct && <span className={`font-bold ${s.direct.libres ? "text-[#067647]" : "text-warn"}`}>{s.direct.libres ? `${s.direct.libres} libre${s.direct.libres > 1 ? "s" : ""}` : "Aucun point libre"} au dernier relevé</span>}
                     </span>
                     <span className="shrink-0 rounded-full bg-bg px-2.5 py-1 text-xs font-extrabold tabular-nums">à {n1(s.km)} km</span>
                   </button>

@@ -21,10 +21,11 @@ export type Borne = Point & {
   reseau: string; operateur: string; points: number; puissanceMax: number | null; connecteurs: string[];
   gratuit: boolean | null; cb: boolean | null; horaires: string; acces: string; pmr: string;
   implantation: string; tarif: string; maj: string;
+  direct: { libres: number; occupes: number; horsService: number; releve: number } | null;
 };
-export type Itineraire = { km: number; minutes: number; trace: [number, number][] };
+export type Itineraire = { km: number; minutes: number; trace: [number, number][]; minutesTrafic: number | null };
 export type Classement = {
-  trafic: { niveau: string; source: "estimation" }; sansItineraire: number;
+  trafic: { niveau: string; source: "estimation" | "tomtom" }; sansItineraire: number;
   classement: { station: Borne; km: number; minutes: number; minutesAvecTrafic: number; attente: string; explication: string }[];
 };
 
