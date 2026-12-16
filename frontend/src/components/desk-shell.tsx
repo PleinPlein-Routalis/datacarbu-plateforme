@@ -18,6 +18,7 @@ export function DeskShell({ user, tabs, active, error, children }: { user: Me; t
           <Avatar photo={user.photo} />
         </Link>
         <div className="flex flex-wrap justify-end gap-6">
+          <Link className={buttonClass()} href="/itineraire">Itinéraire</Link>
           <Link className={buttonClass()} href="/recharge">Recharge électrique</Link>
           <Button onClick={logout}>Changer de profil</Button>
         </div>

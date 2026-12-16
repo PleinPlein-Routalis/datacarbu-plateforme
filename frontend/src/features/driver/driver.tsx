@@ -79,6 +79,7 @@ function DriverSpace({ user }: { user: Me }) {
           {FUELS.map((f) => <button key={f} type="button" className={chip} aria-pressed={f === fuel} onClick={() => { setFuel(f); setSelected(null); write(pref("fuel"), f); }}>{f}</button>)}
         </div>
         <KmSlider value={radius} onChange={(r) => { setRadius(r); write(pref("radius"), r); }} />
+        <Link className="flex min-h-[52px] items-center justify-center rounded-xl bg-accent px-5 font-bold text-white" href="/itineraire">Itinéraire</Link>
         <div className="grid grid-cols-2 gap-1.5">
           <button type="button" className={chip} aria-pressed={view === "liste"} onClick={() => setView("liste")}>Stations</button>
           <button type="button" className={chip} aria-pressed={view === "carte"} onClick={() => setView("carte")}>Carte</button>

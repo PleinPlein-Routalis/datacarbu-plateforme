@@ -24,6 +24,11 @@ export type Borne = Point & {
   implantation: string; tarif: string; maj: string;
   direct: Direct | null;
 };
+export type Trajet = {
+  km: number; secondes: number; trace: [number, number][]; jalons: number[];
+  instructions: { index: number; manoeuvre: string; message: string }[];
+  trafic: { retardSecondes: number; ralentissements: { debut: number; fin: number; type: "bouchon" | "travaux" | "fermeture" | "incident"; retardSecondes: number }[] } | null;
+};
 export type Itineraire = { km: number; minutes: number; trace: [number, number][]; minutesTrafic: number | null };
 export type Classement = {
   trafic: { niveau: string; source: "estimation" | "tomtom" }; sansItineraire: number;
@@ -53,6 +58,7 @@ export const api = {
   direct: (id: string) => request<{ direct: Direct | null }>("POST", "/bornes/direct", { id }),
   itineraire: (de: Point, vers: Point) => request<Itineraire>("POST", "/itineraire", { de: { lat: de.lat, lng: de.lng }, vers: { lat: vers.lat, lng: vers.lng } }),
   classement: (de: Point, ids: string[]) => request<Classement>("POST", "/bornes/classement", { de: { lat: de.lat, lng: de.lng }, ids }),
+  itineraires: (points: Point[], mode: "rapide" | "court") => request<{ source: "tomtom" | "ign"; itineraires: Trajet[] }>("POST", "/itineraires", { points: points.map(({ lat, lng }) => ({ lat, lng })), mode }),
   favoris: () => request<string[]>("GET", "/favoris"),
   favori: (id: string, favori: boolean) => request<string[]>("PUT", "/favoris", { id, favori }),
   mesDonnees: () => request<object>("GET", "/me/donnees"),

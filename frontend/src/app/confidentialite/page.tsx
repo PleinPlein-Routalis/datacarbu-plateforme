@@ -13,6 +13,10 @@ const sections: [string, string[]][] = [
     "Elle sert à trier les stations par distance et à calculer les trajets. Elle n’est enregistrée ni en base de données ni dans l’historique de l’application.",
     "Sur la page Recharge, elle n’est demandée que lorsque vous touchez « Autour de moi », ou « Électrique » depuis l’espace conducteur. L’espace conducteur la demande à son ouverture. Dans les deux cas votre navigateur vous laisse refuser, et une ville ou une adresse suffit.",
   ]],
+  ["Itinéraire et guidage GPS", [
+    "Les adresses tapées sont envoyées à l’IGN pour proposer des suggestions. Le départ, les étapes et la destination sont envoyés par le serveur à TomTom (ou à l’IGN) pour calculer le trajet.",
+    "Pendant le guidage, votre position est suivie dans le navigateur tant que l’écran de navigation est ouvert. Elle n’est envoyée au serveur que pour recalculer le trajet si vous quittez l’itinéraire, et n’est pas enregistrée.",
+  ]],
   ["Services extérieurs appelés", [
     "IGN Géoplateforme : reçoit les adresses recherchées et, pour un trajet, les coordonnées de départ et d’arrivée.",
     "OpenStreetMap : fournit les fonds de carte et reçoit votre adresse IP ainsi que la zone affichée.",
