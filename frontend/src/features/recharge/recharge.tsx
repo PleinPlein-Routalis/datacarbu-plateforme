@@ -79,10 +79,11 @@ function View({ user }: { user: Me }) {
   const bornes = useMemo(() => {
     const q = recherche.trim().toLocaleLowerCase("fr");
     return stations.filter((s) =>
+      (!depart || favSeuls || s.km <= rayon) &&
       (!q || `${s.nom} ${s.adresse} ${s.reseau}`.toLocaleLowerCase("fr").includes(q)) &&
       (!connecteur || s.connecteurs.includes(connecteur)) && (s.puissanceMax ?? 0) >= puissance &&
       (!gratuit || s.gratuit === true) && (!cb || s.cb === true) && (!favSeuls || favoris.includes(s.id)));
-  }, [stations, recherche, connecteur, puissance, gratuit, cb, favSeuls, favoris]);
+  }, [stations, depart, rayon, recherche, connecteur, puissance, gratuit, cb, favSeuls, favoris]);
 
   const poiBornes = montrerBornes ? bornes : NONE;
   const poiCarburants = useMemo(() => (montrerCarburants && depart
@@ -108,24 +109,30 @@ function View({ user }: { user: Me }) {
   }, [bornes, poiCarburants, choisir, cibleBorne]);
   const onClose = useCallback(() => setPopupOuverte(false), []);
 
+  // Seule la dernière demande de lieu compte : une localisation qui répond en retard ne doit pas écraser la ville choisie.
+  const demande = useRef(0);
   function changerDepart(p: Place) {
+    setData(null);
     setDepart(p); setCible(null); setTrace(false); setClassement(null); setChoix([]); setMessage("");
   }
   function localiser() {
+    const n = ++demande.current;
     if (!navigator.geolocation) return setMessage("Localisation indisponible : saisissez une ville ou une adresse.");
     setMessage("Localisation en cours…");
     navigator.geolocation.getCurrentPosition(
-      (p) => { changerDepart({ lat: p.coords.latitude, lng: p.coords.longitude, label: "Ma position" }); setDepartTexte(""); },
-      () => setMessage("Position non disponible : saisissez une ville ou une adresse."),
+      (p) => { if (n !== demande.current) return; changerDepart({ lat: p.coords.latitude, lng: p.coords.longitude, label: "Ma position" }); setDepartTexte(""); },
+      () => { if (n === demande.current) setMessage("Position non disponible : saisissez une ville ou une adresse."); },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   }
   async function valider(e: React.FormEvent) {
     e.preventDefault();
+    const n = ++demande.current;
     setMessage("Recherche…");
     try {
       let from = depart;
       if (departTexte.trim()) {
         from = await geocode(departTexte);
+        if (n !== demande.current) return;
         if (!from) return setMessage(`Aucun lieu trouvé pour « ${departTexte} ».`);
         if (from.label !== depart?.label) changerDepart(from);
       }
@@ -213,6 +220,8 @@ function View({ user }: { user: Me }) {
               <Link className="underline" href="/confidentialite">Confidentialité</Link></p>
           </form>
 
+          {depart && <KmSlider value={rayon} onChange={setRayon} />}
+
           {trace && route && depart && cible && (
             <section aria-label="Itinéraire" className="flex flex-col gap-2 rounded-2xl border-2 border-accent p-3">
               <div className="flex items-baseline gap-3"><strong className="text-2xl font-extrabold">{duree(route.minutes)}</strong><span className="font-bold">{n1(route.km)} km par la route</span></div>
@@ -235,7 +244,6 @@ function View({ user }: { user: Me }) {
           <details className="rounded-2xl border border-line p-3">
             <summary className="min-h-8 cursor-pointer text-sm font-bold">Filtres et calques</summary>
             <div className="mt-2 flex flex-col gap-2">
-              <KmSlider value={rayon} onChange={setRayon} />
               <label className="text-xs font-bold">Connecteur
                 <select className={champ} value={connecteur} onChange={(e) => setConnecteur(e.target.value)}>
                   <option value="">Tous</option>
@@ -316,7 +324,6 @@ function View({ user }: { user: Me }) {
               ))}
             </ul>
             {bornes.length > 80 && <p className="text-xs text-muted">Les 80 plus proches sont listées, toutes sont sur la carte et dans les exports.</p>}
-            {data.total > data.stations.length && <p className="text-xs text-muted">{data.total} stations dans ce rayon : seules les {data.stations.length} plus proches sont chargées. Réduisez le rayon.</p>}
             <p className="text-xs text-muted">Source : IZIVIA via data.gouv.fr (données IRVE), relevé du {dateTime(data.chargeLe)}. Distances à vol d’oiseau.</p>
           </>}
         </aside>}

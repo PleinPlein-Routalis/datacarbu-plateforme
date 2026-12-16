@@ -26,7 +26,7 @@ recharge.post("/bornes", guard, async (req, res) => {
   const found = all.map((s) => ({ ...s, km: distanceKm(centre, s) }))
     .filter((s) => s.km <= rayon || wanted.has(s.id))
     .sort((a, b) => a.km - b.km);
-  res.json({ chargeLe, total: found.length, stations: found.slice(0, 400).map((s) => avecDirect(s, direct)) });
+  res.json({ chargeLe, total: found.length, stations: found.map((s) => avecDirect(s, direct)) });
 });
 
 // Une station à la fois, à l'ouverture de sa fiche : la base nationale d'abord, TomTom sinon.

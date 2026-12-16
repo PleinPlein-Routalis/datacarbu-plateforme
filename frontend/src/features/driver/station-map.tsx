@@ -5,8 +5,8 @@ import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import { recommendable, type Fuel, type Station } from "@/lib/calc";
 
-export default function StationMap({ stations, fuel, place, onSelect }: {
-  stations: Station[]; fuel: Fuel; place: { lat: number; lng: number } | null; onSelect: (id: Station["id"]) => void;
+export default function StationMap({ stations, fuel, place, radius, onSelect }: {
+  stations: Station[]; fuel: Fuel; place: { lat: number; lng: number } | null; radius: number; onSelect: (id: Station["id"]) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -21,8 +21,8 @@ export default function StationMap({ stations, fuel, place, onSelect }: {
   }, []);
 
   useEffect(() => {
-    if (place) map.current?.setView([place.lat, place.lng], 12);
-  }, [place]);
+    if (place) map.current?.fitBounds(L.latLng(place.lat, place.lng).toBounds(radius * 2000), { animate: false });
+  }, [place, radius]);
 
   useEffect(() => {
     const markers = L.layerGroup().addTo(map.current!);

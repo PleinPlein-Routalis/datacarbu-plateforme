@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KmSlider } from "@/components/km-slider";
 import { Avatar, Logo } from "@/components/avatar";
 import { FUELS, distanceKm, median, recommendable, type Fuel, type Station } from "@/lib/calc";
@@ -34,12 +34,15 @@ function DriverSpace({ user }: { user: Me }) {
   const [selected, setSelected] = useState<Station["id"] | null>(null);
   const { status, stations, loadedAt } = useStations();
 
+  // Seule la dernière demande de lieu compte : une localisation qui répond en retard ne doit pas écraser la ville choisie.
+  const demande = useRef(0);
   const locate = useCallback(() => {
+    const n = ++demande.current;
     if (!navigator.geolocation) return setGeo("Localisation indisponible : saisissez une ville ou une adresse.");
     setGeo("Localisation en cours…");
     navigator.geolocation.getCurrentPosition(
-      (p) => { setPlace({ lat: p.coords.latitude, lng: p.coords.longitude, label: "Ma position" }); setGeo(""); setSelected(null); },
-      () => setGeo("Position non disponible : saisissez une ville ou une adresse."),
+      (p) => { if (n !== demande.current) return; setPlace({ lat: p.coords.latitude, lng: p.coords.longitude, label: "Ma position" }); setGeo(""); setSelected(null); },
+      () => { if (n === demande.current) setGeo("Position non disponible : saisissez une ville ou une adresse."); },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   }, []);
   useEffect(locate, [locate]);
@@ -47,15 +50,18 @@ function DriverSpace({ user }: { user: Me }) {
   async function search(e: React.FormEvent) {
     e.preventDefault();
     if (!query.trim()) return;
+    const n = ++demande.current;
     setGeo("Recherche de l’adresse…");
     try {
       const found = await geocode(query);
+      if (n !== demande.current) return;
       if (!found) return setGeo(`Aucune adresse trouvée pour « ${query} ».`);
       setPlace(found);
       setGeo(""); setSelected(null);
-    } catch (err) { setGeo((err as Error).message); }
+    } catch (err) { if (n === demande.current) setGeo((err as Error).message); }
   }
 
+  const visibles = useMemo(() => (place ? stations.filter((s) => distanceKm(place, s) <= radius) : stations), [stations, place, radius]);
   const select = (id: Station["id"]) => { setSelected(id); setView("liste"); window.scrollTo(0, 0); };
   const chip = "min-h-11 whitespace-nowrap rounded-full border-2 border-line bg-surface px-3.5 font-bold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white";
   const headBtn = "inline-flex min-h-11 items-center rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold aria-pressed:bg-black aria-pressed:text-white";
@@ -78,7 +84,7 @@ function DriverSpace({ user }: { user: Me }) {
           <Link className={`${chip} inline-flex shrink-0 items-center`} href="/recharge?autour">Électrique</Link>
           {FUELS.map((f) => <button key={f} type="button" className={chip} aria-pressed={f === fuel} onClick={() => { setFuel(f); setSelected(null); write(pref("fuel"), f); }}>{f}</button>)}
         </div>
-        <KmSlider value={radius} onChange={(r) => { setRadius(r); write(pref("radius"), r); }} />
+        {place && <KmSlider value={radius} onChange={(r) => { setRadius(r); setSelected(null); write(pref("radius"), r); }} />}
         <Link className="flex min-h-[52px] items-center justify-center rounded-xl bg-accent px-5 font-bold text-white" href="/itineraire">Itinéraire</Link>
         <div className="grid grid-cols-2 gap-1.5">
           <button type="button" className={chip} aria-pressed={view === "liste"} onClick={() => setView("liste")}>Stations</button>
@@ -96,8 +102,8 @@ function DriverSpace({ user }: { user: Me }) {
         </div>
       ) : (
         <div className="px-4">
-          <p className="mb-2 text-xs text-muted">{stations.length.toLocaleString("fr-FR")} stations · vert : prix de moins de 24 h · orange : prix ancien ou station fermée · noir : rupture · gris : inconnu</p>
-          <StationMap stations={stations} fuel={fuel} place={place} onSelect={select} />
+          <p className="mb-2 text-xs text-muted">{visibles.length.toLocaleString("fr-FR")} stations{place ? ` dans ${radius} km` : ""} · vert : prix de moins de 24 h · orange : prix ancien ou station fermée · noir : rupture · gris : inconnu</p>
+          <StationMap stations={visibles} fuel={fuel} place={place} radius={radius} onSelect={select} />
         </div>
       )}
     </div>
