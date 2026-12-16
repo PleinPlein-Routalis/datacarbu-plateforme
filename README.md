@@ -1,20 +1,16 @@
 # PleinPlein
 
-Plateforme de pilotage du prix du carburant pour les flottes professionnelles (Routalis).
-Ce dépôt : **web + API REST**.
+Application carburant de Routalis, en trois espaces selon le profil :
 
-> **État actuel :** maquette de démonstration. Les prix, stations, alertes et réponses de l'assistant sont écrits en dur, sans API ni base de données.
+- **Conducteur** (mobile) : la station la moins chère autour de lui, maintenant, et le GPS pour y aller
+- **Gestionnaire de flotte** (ordinateur) : dépenses, budget, alertes, véhicules, simulateur d'économies
+- **Chargé de clientèle** (ordinateur) : clients à accompagner, anomalies, rapports hebdomadaires, recommandations soumises à validation
 
-## Ce que montre la démo
+Les prix des stations viennent en direct de data.economie.gouv.fr. Les dépenses et les clients sont calculés à partir d'un CSV de pleins importé dans l'application. Aucune donnée fictive n'est affichée.
 
-- Trois profils : gestionnaire de flotte, conducteur, chargé de clientèle
-- Stations triées par prix, avec carte et mode plein soleil
-- Historique et prévision à 7 jours
-- Simulateur d'économies pour une flotte
-- Assistant et validation humaine des alertes
-- Journal de collecte
+> **État actuel :** démonstration sans serveur. L'authentification et la séparation des rôles sont côté navigateur uniquement. Voir [ce qui manque pour la production](docs/integrations.md).
 
-## Lancer la démo
+## Lancer
 
 ```bash
 cd site
@@ -23,13 +19,19 @@ python3 -m http.server 8000
 
 Puis ouvrir http://localhost:8000
 
+## Tester les calculs
+
+```bash
+node --test tests/*.test.mjs
+```
+
 ## Structure
 
-| Dossier | Contenu |
+| Chemin | Contenu |
 | --- | --- |
-| `site/` | Version compilée de la démo (le code source n'est pas dans ce dépôt) |
-| `docs/` | [Feuille de route](docs/feuille-de-route.md) |
-
-## Calendrier
-
-Sept sprints, du 21/12/2026 au 05/02/2027, jusqu'à la démo aux clients pilotes. Détail dans la [feuille de route](docs/feuille-de-route.md).
+| `site/` | Application, HTML/CSS/JS sans étape de build |
+| `site/js/calc.js` | Calculs métier (testés) |
+| `site/js/stations.js` | Accès à l'API des prix |
+| `site/js/conducteur.js`, `flotte.js`, `portefeuille.js` | Les trois espaces |
+| `tests/` | Tests des calculs |
+| `docs/` | [Feuille de route](docs/feuille-de-route.md), [intégrations](docs/integrations.md) |
