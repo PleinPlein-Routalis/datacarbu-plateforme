@@ -68,7 +68,8 @@ Le navigateur ne parle qu'à Next.js, qui relaie `/api/*` vers Express.
 
 | Méthode et route | Accès | Rôle |
 | --- | --- | --- |
-| `GET /api/overview` | public | État et compteurs, pour les pages `/backend` |
+| `POST /api/admin/session` · `POST /api/admin/logout` | public (code requis pour ouvrir) | Ouvrir, fermer la session administrateur |
+| `GET /api/overview` | administrateur | État et compteurs, pour les pages `/backend` |
 | `GET /api/accounts` | public | Profils disponibles |
 | `POST /api/session` · `POST /api/logout` | public | Ouvrir, fermer une session |
 | `GET` `PUT /api/me` | connecté | Lire, modifier son profil et sa photo |
@@ -88,7 +89,15 @@ Le périmètre des données (entreprise ou compte) est toujours déduit de la se
 
 Si `API_KEY` est renseignée dans `.env`, Next.js l'ajoute côté serveur à chaque appel et Express refuse les appels qui ne la portent pas. Elle n'est jamais envoyée au navigateur.
 
-Les pages du backend (état, comptes, routes de l'API) sont sur http://localhost:8000/backend.
+## Back-office
+
+Les pages d'administration (état, comptes, routes de l'API) sont sur `/backend`.
+
+1. Définir `ADMIN_CODE` dans `.env`, puis relancer l'application.
+2. Sur n'importe quelle page, faire **Maj + Tab + Espace** (hors d'un champ de saisie).
+3. Saisir le code.
+
+Le code est vérifié par Express et n'est jamais envoyé au navigateur. La session administrateur dure 8 h (cookie `HttpOnly`, jeton haché en base). `/backend` et `/api/overview` sont refusés sans elle, et les essais sont bloqués une minute après 5 erreurs. Après une mise à jour, relancer `npm run setup` pour appliquer les migrations.
 
 ## Données
 
