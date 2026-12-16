@@ -1,0 +1,11 @@
+const nf = (d: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+type N = number | null | undefined;
+export const eur = (x: N) => (x == null ? "—" : `${nf(0).format(x)} €`);
+export const perL = (x: N) => (x == null ? "—" : `${nf(3).format(x)} €/L`);
+export const n0 = (x: number) => nf(0).format(x);
+export const n1 = (x: number) => nf(1).format(x);
+export const signed = (x: N) => (x == null ? null : `${x > 0 ? "+" : ""}${nf(1).format(x)} %`);
+export const dateTime = (ms: N) => (ms == null ? "date inconnue" : new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }));
+export const date = (iso: string) => new Date(iso).toLocaleDateString("fr-FR");
+export const today = () => new Date().toLocaleDateString("sv-SE");
+export const fullName = (u: { prenom: string; nom: string }) => `${u.prenom} ${u.nom}`;
