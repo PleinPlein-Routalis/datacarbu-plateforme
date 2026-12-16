@@ -64,7 +64,6 @@ function DriverSpace({ user }: { user: Me }) {
     <div className={`mx-auto min-h-dvh max-w-[560px] bg-surface pb-8 text-ink`}>
       <header className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <Logo className="mr-auto !text-[1.15rem]" />
-        <Link className={headBtn} href="/recharge">Recharge</Link>
         <button type="button" className={headBtn} onClick={logout}>Quitter</button>
         <Link href="/compte" aria-label="Mon compte" className="grid min-h-11 min-w-11 place-items-center rounded-full"><Avatar photo={user.photo} /></Link>
       </header>
