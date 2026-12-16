@@ -6,6 +6,8 @@ import { fleetData } from "./routes/fleet-data.ts";
 import { recommendations } from "./routes/recommendations.ts";
 import { overview } from "./routes/overview.ts";
 import { admin } from "./routes/admin.ts";
+import { recharge } from "./routes/recharge.ts";
+import { privacy } from "./routes/privacy.ts";
 import { requireApiKey } from "./middleware/api-key.ts";
 
 const LOCAL = /^(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -23,7 +25,7 @@ app.use((req, res, next) => {
 });
 app.use(requireApiKey);
 app.use(express.json({ limit: "10mb" }), cookieParser());
-app.use("/api", accounts, admin, overview, fleetData, recommendations);
+app.use("/api", accounts, admin, overview, fleetData, recommendations, recharge, privacy);
 app.use(() => { throw new HttpError(404, "Route inconnue."); });
 
 const onError: ErrorRequestHandler = (err, _req, res, _next) => {

@@ -32,6 +32,7 @@ model Account {
   createdAt       DateTime         @default(now())
   sessions        Session[]
   recommendations Recommendation[]
+  favorites       Favorite[]
 }
 
 model Session {
@@ -83,4 +84,12 @@ model Recommendation {
 model AdminSession {
   tokenHash String   @id
   expiresAt DateTime
+}
+
+model Favorite {
+  accountId String
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  stationId String
+
+  @@id([accountId, stationId])
 }

@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -38,6 +38,11 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
   run("npx tsx src/init.ts"); // rejouable sans doublon
 
   process.env.DATABASE_URL = env.DATABASE_URL;
+  process.env.IZIVIA_CACHE = join(dir, "izivia.json");
+  writeFileSync(process.env.IZIVIA_CACHE, JSON.stringify({ chargeLe: Date.now(), sourcesEnEchec: 0, stations: [
+    { id: "FRTEST1", nom: "Test Toulon", adresse: "", lat: 43.121, lng: 5.931, points: 4, puissanceMax: 50, connecteurs: [] },
+    { id: "FRTEST2", nom: "Test Lille", adresse: "", lat: 50.63, lng: 3.06, points: 1, puissanceMax: 22, connecteurs: [] },
+  ] }));
   const { app } = await import("../backend/src/app.ts");
   const { db } = await import("../backend/src/lib/db.ts");
   const server = app.listen(0, "127.0.0.1");
@@ -175,6 +180,60 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
     assert.equal((await call("GET", "/overview", undefined, good.cookie)).status, 401);
     for (let i = 0; i < 5; i++) assert.equal((await call("POST", "/admin/session", { code: "faux" })).status, 401);
     assert.equal((await call("POST", "/admin/session", { code: "code-de-test" })).status, 429);
+  });
+
+  await t.test("bornes et itinéraires : session requise, entrées validées, panne de l'IGN gérée", async () => {
+    const centre = { lat: 43.12, lng: 5.93 };
+    assert.equal((await call("POST", "/bornes", { centre, rayon: 10 })).status, 401);
+    assert.equal((await call("POST", "/itineraire", { de: centre, vers: centre })).status, 401);
+    const me = await login("u-claire");
+    const res = await call("POST", "/bornes", { centre, rayon: 10 }, me);
+    assert.deepEqual([res.status, res.data.total, res.data.stations[0].id], [200, 1, "FRTEST1"]);
+    assert.equal((await call("POST", "/bornes", { centre: { lat: 999, lng: 0 }, rayon: 10 }, me)).status, 400);
+    const real = globalThis.fetch;
+    let down = false;
+    globalThis.fetch = async (input, init) => {
+      if (!String(input).startsWith("https://data.geopf.fr/")) return real(input, init);
+      if (down) throw new Error("panne");
+      return Response.json({ distance: 3.2, duration: 7, geometry: { coordinates: [[5.93, 43.12], [5.94, 43.13]] } });
+    };
+    try {
+      const ok = await call("POST", "/itineraire", { de: centre, vers: { lat: 43.13, lng: 5.94 } }, me);
+      assert.deepEqual(ok.data, { km: 3.2, minutes: 7, trace: [[43.12, 5.93], [43.13, 5.94]] });
+      const rank = await call("POST", "/bornes/classement", { de: centre, ids: ["FRTEST1", "inconnue"] }, me);
+      assert.deepEqual([rank.status, rank.data.classement.length, rank.data.trafic.source], [200, 1, "estimation"]);
+      down = true;
+      assert.equal((await call("POST", "/itineraire", { de: centre, vers: centre }, me)).status, 502);
+    } finally { globalThis.fetch = real; }
+  });
+
+  await t.test("favoris : propres à chaque compte", async () => {
+    const claire = await login("u-claire"), thomas = await login("u-thomas");
+    assert.deepEqual((await call("PUT", "/favoris", { id: "FRTEST1", favori: true }, claire)).data, ["FRTEST1"]);
+    assert.deepEqual((await call("GET", "/favoris", undefined, thomas)).data, []);
+    assert.deepEqual((await call("PUT", "/favoris", { id: "FRTEST1", favori: false }, claire)).data, []);
+  });
+
+  await t.test("RGPD : export, effacement, suppression de compte sans toucher aux autres", async () => {
+    const { db } = await import("../backend/src/lib/db.ts");
+    const del = (path: string, cookie: string) => call("DELETE", path, {}, cookie);
+    await db.account.deleteMany({ where: { space: "flotte", id: { not: "u-claire" } } }); // base de test : on isole le cas
+    const claire = await login("u-claire");
+    assert.equal((await del("/me", claire)).status, 409); // dernier compte de son métier
+    const created = await call("POST", "/accounts", { prenom: "Test", nom: "Effacement" }, claire);
+    const id = created.data.id, me = created.cookie!;
+    await db.account.update({ where: { id }, data: { companyId: "comp-martin" } }); // collègue de la même entreprise
+    await db.budget.upsert({ where: { scope: "comp-martin" }, update: {}, create: { scope: "comp-martin", amount: 999 } });
+    await call("PUT", "/favoris", { id: "FRTEST1", favori: true }, me);
+    const dump = await call("GET", "/me/donnees", undefined, me);
+    assert.deepEqual([dump.data.compte.id, dump.data.favoris], [id, [{ stationId: "FRTEST1" }]]);
+    assert.equal((await del("/me/donnees", me)).status, 200);
+    assert.equal(await db.favorite.count({ where: { accountId: id } }), 0);
+    assert.ok(await db.budget.findUnique({ where: { scope: "comp-martin" } }), "le budget partagé est conservé");
+    assert.equal((await del("/me", me)).status, 200);
+    assert.equal(await db.account.findUnique({ where: { id } }), null);
+    assert.equal((await call("GET", "/me", undefined, me)).status, 401);
+    assert.ok(await db.account.findUnique({ where: { id: "u-claire" } }));
   });
 
   await t.test("requêtes non JSON refusées", async () => {
