@@ -75,7 +75,7 @@ function DriverSpace({ user }: { user: Me }) {
         </form>
         <p role="status" className="text-sm text-muted">{geo || (place ? `Position : ${place.label}` : "Position non définie")}</p>
         <div role="group" aria-label="Carburant" className="flex gap-1.5 overflow-x-auto p-0.5">
-          <Link className={`${chip} inline-flex shrink-0 items-center gap-1`} href="/recharge"><span aria-hidden="true">⚡</span>Électrique</Link>
+          <Link className={`${chip} inline-flex shrink-0 items-center`} href="/recharge">Électrique</Link>
           {FUELS.map((f) => <button key={f} type="button" className={chip} aria-pressed={f === fuel} onClick={() => { setFuel(f); setSelected(null); write(pref("fuel"), f); }}>{f}</button>)}
         </div>
         <div role="group" aria-label="Distance maximale" className="flex gap-1.5 overflow-x-auto p-0.5">
