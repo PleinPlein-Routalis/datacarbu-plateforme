@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Logo } from "@/components/avatar";
+import { KmSlider } from "@/components/km-slider";
 import { Button, buttonClass, inputClass } from "@/components/ui";
 import { api, type Borne, type Classement, type Direct, type Itineraire, type Me } from "@/lib/api";
 import { distanceKm, type Station } from "@/lib/calc";
@@ -228,10 +229,7 @@ function View({ user }: { user: Me }) {
           <details className="rounded-2xl border border-line p-3">
             <summary className="min-h-8 cursor-pointer text-sm font-bold">Filtres et calques</summary>
             <div className="mt-2 flex flex-col gap-2">
-              <label className="text-xs font-bold">Rayon
-                <select className={champ} value={rayon} onChange={(e) => setRayon(Number(e.target.value))}>
-                  {[5, 10, 25, 50, 100].map((r) => <option key={r} value={r}>{r} km</option>)}
-                </select></label>
+              <KmSlider value={rayon} options={[5, 10, 25, 50, 100]} onChange={setRayon} />
               <label className="text-xs font-bold">Connecteur
                 <select className={champ} value={connecteur} onChange={(e) => setConnecteur(e.target.value)}>
                   <option value="">Tous</option>
