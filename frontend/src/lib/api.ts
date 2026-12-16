@@ -49,7 +49,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  bornes: (centre: Point, rayon: number, ids: string[]) => request<{ chargeLe: number; total: number; stations: Borne[] }>("POST", "/bornes", { centre, rayon, ids }),
+  bornes: (centre: Point | null, rayon: number, ids: string[]) => request<{ chargeLe: number; total: number; stations: Borne[] }>("POST", "/bornes", { centre: centre ?? undefined, rayon, ids }),
   direct: (id: string) => request<{ direct: Direct | null }>("POST", "/bornes/direct", { id }),
   itineraire: (de: Point, vers: Point) => request<Itineraire>("POST", "/itineraire", { de: { lat: de.lat, lng: de.lng }, vers: { lat: vers.lat, lng: vers.lng } }),
   classement: (de: Point, ids: string[]) => request<Classement>("POST", "/bornes/classement", { de: { lat: de.lat, lng: de.lng }, ids }),
