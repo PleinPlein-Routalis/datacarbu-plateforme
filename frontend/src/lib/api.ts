@@ -10,6 +10,11 @@ export type Recommendation = {
   suivi: { envoyee?: boolean; realisee?: boolean; resultat?: number | null; prochaine?: string; echeance?: string };
 };
 
+export type Overview = {
+  apiKey: boolean; node: string;
+  counts: { accounts: number; sessions: number; refuels: number; budgets: number; recommendations: number };
+};
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
@@ -29,6 +34,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  overview: () => request<Overview>("GET", "/overview"),
   accounts: () => request<PublicAccount[]>("GET", "/accounts"),
   me: () => request<Me>("GET", "/me"),
   login: (id: string) => request<Me>("POST", "/session", { id }),
