@@ -68,6 +68,7 @@ Le navigateur ne parle qu'à Next.js, qui relaie `/api/*` vers Express.
 
 | Méthode et route | Accès | Rôle |
 | --- | --- | --- |
+| `GET /api/overview` | public | État et compteurs, pour les pages `/backend` |
 | `GET /api/accounts` | public | Profils disponibles |
 | `POST /api/session` · `POST /api/logout` | public | Ouvrir, fermer une session |
 | `GET` `PUT /api/me` | connecté | Lire, modifier son profil et sa photo |
@@ -84,6 +85,10 @@ Le périmètre des données (entreprise ou compte) est toujours déduit de la se
 ## Configuration
 
 `npm run setup` crée `.env` à partir de [.env.example](.env.example) : emplacement de la base et port de l'API. `.env` n'est pas versionné. Le port de l'API est pris en compte au build du frontend : relancer `npm run build` après l'avoir changé.
+
+Si `API_KEY` est renseignée dans `.env`, Next.js l'ajoute côté serveur à chaque appel et Express refuse les appels qui ne la portent pas. Elle n'est jamais envoyée au navigateur.
+
+Les pages du backend (état, comptes, routes de l'API) sont sur http://localhost:8000/backend.
 
 ## Données
 
