@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @theme inline {
+  --animate-pop: pop 0.18s ease-out;
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  }
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
   --color-bg: #F4F5F7;
   --color-surface: #FFFFFF;

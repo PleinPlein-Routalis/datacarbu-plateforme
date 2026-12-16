@@ -9,7 +9,10 @@ import { fullName, n0 } from "@/lib/format";
 const TABS = [["", "Vue d’ensemble"], ["comptes", "Comptes"], ["api", "Routes de l’API"]] as const;
 
 const ROUTES = [
-  ["GET", "/api/overview", "Public", "État du backend et compteurs"],
+  ["POST", "/api/admin/session", "Public (code requis)", "Ouvrir une session administrateur"],
+  ["GET", "/api/admin/session", "Administrateur", "Vérifier la session administrateur"],
+  ["POST", "/api/admin/logout", "Public", "Fermer la session administrateur"],
+  ["GET", "/api/overview", "Administrateur", "État du backend et compteurs"],
   ["GET", "/api/accounts", "Public", "Liste des profils"],
   ["GET", "/api/photos/:id", "Public", "Photo d’un profil"],
   ["POST", "/api/session", "Public", "Ouvrir une session"],
@@ -41,6 +44,7 @@ export function BackendPages({ tab = "" }: { tab?: string }) {
         <span className="text-sm font-semibold text-muted">Backend</span>
         <Link className={`${buttonClass()} ml-auto`} href="/">Ouvrir l’application</Link>
         <Button variant="primary" onClick={refresh}>Actualiser</Button>
+        <Button onClick={() => api.adminLogout().then(() => location.assign("/"), (e) => setError(e.message))}>Quitter l’admin</Button>
       </header>
       <nav aria-label="Pages du backend" className="flex gap-1 overflow-x-auto border-b border-line bg-surface px-6">
         {TABS.map(([id, label]) => (

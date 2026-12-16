@@ -34,6 +34,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
+  adminLogin: (code: string) => request<object>("POST", "/admin/session", { code }),
+  adminLogout: () => request<object>("POST", "/admin/logout"),
   overview: () => request<Overview>("GET", "/overview"),
   accounts: () => request<PublicAccount[]>("GET", "/accounts"),
   me: () => request<Me>("GET", "/me"),
