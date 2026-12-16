@@ -2,6 +2,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ouvrirNavigation } from "@/components/choix-navigation";
 import { KmSlider } from "@/components/km-slider";
 import { Avatar, Logo } from "@/components/avatar";
 import { FUELS, distanceKm, median, recommendable, type Fuel, type Station } from "@/lib/calc";
@@ -66,7 +67,11 @@ function DriverSpace({ user }: { user: Me }) {
   const itineraire = <Link className="flex min-h-[52px] items-center justify-center rounded-xl bg-accent px-5 font-bold text-white" href="/itineraire">Itinéraire</Link>;
   // Sur la carte avec un lieu choisi, elle remonte sous le curseur pour qu'on voie le cercle bouger.
   const carteEnTete = view === "carte" && !!place;
-  const select = (id: Station["id"]) => { setSelected(id); setView("liste"); window.scrollTo(0, 0); };
+  const select = (id: Station["id"]) => {
+    setSelected(id); setView("liste"); window.scrollTo(0, 0);
+    const s = stations.find((x) => x.id === id);
+    if (s) ouvrirNavigation({ lat: s.lat, lng: s.lng, label: `${s.address}, ${s.cp} ${s.city}` });
+  };
   const chip = "min-h-11 whitespace-nowrap rounded-full border-2 border-line bg-surface px-3.5 font-bold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white";
   const headBtn = "inline-flex min-h-11 items-center rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold aria-pressed:bg-black aria-pressed:text-white";
 

@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, Logo } from "@/components/avatar";
+import { ouvrirNavigation } from "@/components/choix-navigation";
 import { KmSlider } from "@/components/km-slider";
 import { Button, buttonClass, inputClass } from "@/components/ui";
 import { api, type Borne, type Classement, type Direct, type Itineraire, type Me } from "@/lib/api";
@@ -104,10 +105,11 @@ function View({ user }: { user: Me }) {
     carte.current?.scrollIntoView({ block: "nearest" });
   }, []);
   const cibleBorne = useCallback((s: Borne): Cible => ({ id: s.id, kind: "borne", lat: s.lat, lng: s.lng, label: `${s.nom}, ${s.adresse}` }), []);
+  const ouvrirEtablissement = useCallback((c: Cible) => { choisir(c); ouvrirNavigation(c); }, [choisir]);
   const onSelect = useCallback((kind: "borne" | "carburant", id: string) => {
-    if (kind === "borne") { const s = bornes.find((x) => x.id === id); if (s) choisir(cibleBorne(s)); }
-    else { const s = poiCarburants.find((x) => x.id === id); if (s) choisir({ id, kind, lat: s.lat, lng: s.lng, label: `${s.address}, ${s.cp} ${s.city}` }); }
-  }, [bornes, poiCarburants, choisir, cibleBorne]);
+    if (kind === "borne") { const s = bornes.find((x) => x.id === id); if (s) ouvrirEtablissement(cibleBorne(s)); }
+    else { const s = poiCarburants.find((x) => x.id === id); if (s) ouvrirEtablissement({ id, kind, lat: s.lat, lng: s.lng, label: `${s.address}, ${s.cp} ${s.city}` }); }
+  }, [bornes, poiCarburants, ouvrirEtablissement, cibleBorne]);
   const onClose = useCallback(() => setPopupOuverte(false), []);
 
   // Seule la dernière demande de lieu compte : une localisation qui répond en retard ne doit pas écraser la ville choisie.
@@ -310,7 +312,7 @@ function View({ user }: { user: Me }) {
                     <input type="checkbox" className="size-5" checked={choix.includes(s.id)} disabled={choix.length >= 6 && !choix.includes(s.id)}
                       onChange={(e) => setChoix(e.target.checked ? [...choix, s.id] : choix.filter((x) => x !== s.id))} />
                   </label>
-                  <button type="button" onClick={() => choisir(cibleBorne(s))} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 text-left">
+                  <button type="button" onClick={() => ouvrirEtablissement(cibleBorne(s))} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 text-left">
                     <span className="flex min-w-0 flex-1 flex-col text-xs">
                       <strong className="text-sm">{s.nom}</strong>
                       <span className="text-muted">{s.adresse}</span>
@@ -348,12 +350,6 @@ function Carburants({ onLoad }: { onLoad: (s: Station[]) => void }) {
   return status === "ready" ? null : <p role="status" className="text-xs text-muted">Chargement des stations-service…</p>;
 }
 
-function Externe({ p }: { p: { lat: number; lng: number } }) {
-  const cls = `${buttonClass()} min-h-11 justify-center !text-ink`;
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      <a className={cls} target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}>Google Maps</a>
-      <a className={cls} target="_blank" rel="noreferrer" href={`https://maps.apple.com/?daddr=${p.lat},${p.lng}`}>Apple Plans</a>
-    </div>
-  );
+function Externe({ p }: { p: Place }) {
+  return <Button className="min-h-11" onClick={() => ouvrirNavigation(p)}>Itinéraire</Button>;
 }
