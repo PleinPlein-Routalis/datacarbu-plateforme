@@ -8,7 +8,7 @@ Application carburant de Routalis, en trois espaces selon le profil :
 
 Les prix des stations viennent en direct de data.economie.gouv.fr. Les dépenses et les clients sont calculés à partir d'un CSV de pleins importé dans l'application. Aucune donnée fictive n'est affichée.
 
-> **Usage local uniquement.** Il n'y a pas de mot de passe : quiconque ouvre l'application peut entrer dans n'importe quel profil. Le frontend et l'API n'écoutent que sur `127.0.0.1`. Ne pas la mettre en ligne sans authentification (voir [docs/integrations.md](docs/integrations.md)).
+> **Local et sans mot de passe par défaut** : quiconque ouvre l'application peut entrer dans n'importe quel profil. Pour la mettre en ligne, activer d'abord la connexion par mot de passe : voir [docs/mise-en-ligne.md](docs/mise-en-ligne.md).
 
 ## Technologies
 
@@ -39,6 +39,7 @@ Puis ouvrir http://localhost:8000.
 | `npm run build` puis `npm start` | Version de production, en local |
 | `npm test` | Tests des calculs et de l'API |
 | `npm run typecheck` | Vérification TypeScript des deux applications |
+| `npm run mot-de-passe` | Définit le mot de passe d'un compte (utile avec `AUTH_REQUIRED=true`) |
 
 `make setup`, `make dev`, `make test`… font la même chose.
 
@@ -74,7 +75,9 @@ Le navigateur ne parle qu'à Next.js, qui relaie `/api/*` vers Express.
 | `GET/PUT /api/favoris` | connecté | Bornes favorites du compte |
 | `GET/DELETE /api/me/donnees` · `DELETE /api/me` | connecté | Export, effacement des données, suppression du compte |
 | `GET /api/overview` | administrateur | État et compteurs, pour les pages `/backend` |
-| `GET /api/accounts` | public | Profils disponibles |
+| `GET /api/config` | public | Indique si la connexion par mot de passe est activée |
+| `PUT /api/me/mot-de-passe` | connecté, si mots de passe activés | Changer son mot de passe |
+| `GET /api/accounts` | public (administrateur si mots de passe activés) | Profils disponibles |
 | `POST /api/session` · `POST /api/logout` | public | Ouvrir, fermer une session |
 | `GET` `PUT /api/me` | connecté | Lire, modifier son profil et sa photo |
 | `GET /api/photos/:id` | public | Photo d'un profil |
@@ -100,12 +103,14 @@ La page `/recharge` (lien depuis les trois espaces) affiche les bornes IZIVIA su
 | Besoin | Source | Clé |
 | --- | --- | --- |
 | Bornes | [Catalogue IZIVIA (EDF Open Data)](https://opendata.edf.fr/datasets/catalogue-des-donnees-izivia-des-bornes-electriques-de-recharge), qui renvoie vers des CSV IRVE sur data.gouv.fr | aucune |
+| Bornes libres ou occupées | [Base nationale IRVE, données dynamiques](https://transport.data.gouv.fr) (Licence Ouverte) | aucune |
 | Itinéraires, recherche de lieux | [IGN Géoplateforme](https://geoservices.ign.fr) | aucune |
+| Trafic en temps réel (facultatif) | [TomTom Routing API](https://developer.tomtom.com) | `TOMTOM_API_KEY` |
 | Fond de carte | OpenStreetMap (voir sa [politique d'usage](https://operations.osmfoundation.org/policies/tiles/) avant une mise en ligne) | aucune |
 
 - Le serveur télécharge les bornes au premier usage, les met en cache dans `data/izivia.json` et les actualise après 24 h. Si la source est en panne, le dernier relevé reste servi.
-- Les données IRVE sont **statiques** : aucune disponibilité en temps réel n'est affichée.
-- Le niveau de trafic est une **estimation d'après le jour et l'heure**, le risque d'attente une **estimation d'après le nombre de points de charge**. Pour brancher une API de trafic, remplacer `trafic()` dans `backend/src/lib/trajets.ts`.
+- La disponibilité est rafraîchie toutes les 5 minutes et rapprochée des bornes par identifiant de point de charge. Seule une partie des bornes IZIVIA la publie (environ 28 % en décembre 2026) : pour les autres, ou avec un relevé de plus de 24 h, l'application affiche « Non fournie en temps réel ».
+- Sans `TOMTOM_API_KEY`, le trafic est une **estimation d'après le jour et l'heure**. Le risque d'attente est une **estimation** d'après les points libres au dernier relevé ou, à défaut, le nombre de points de charge.
 
 ## Données personnelles
 
