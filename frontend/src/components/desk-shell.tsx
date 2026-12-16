@@ -9,16 +9,18 @@ import { Button, buttonClass } from "./ui";
 export function DeskShell({ user, tabs, active, error, children }: { user: Me; tabs: readonly (readonly [string, string])[]; active: string; error?: string; children: React.ReactNode }) {
   return (
     <div>
-      <header className="flex flex-wrap items-center gap-6 border-b border-line bg-surface px-6 py-3">
-        <Logo />
+      <header className="flex flex-wrap items-center justify-end gap-6 border-b border-line bg-surface px-6 py-3">
+        <Logo className="mr-auto" />
         <Link href="/compte" title="Mon compte" className="ml-auto flex min-w-0 items-center gap-2.5">
           <span className="flex min-w-0 flex-col text-right text-[13px]">
             <strong>{fullName(user)}</strong><span className="text-muted">{user.roleLabel} · {user.company}</span>
           </span>
           <Avatar photo={user.photo} />
         </Link>
-        <Link className={buttonClass()} href="/recharge">Recharge électrique</Link>
-        <Button onClick={logout}>Changer de profil</Button>
+        <div className="flex flex-wrap justify-end gap-6">
+          <Link className={buttonClass()} href="/recharge">Recharge électrique</Link>
+          <Button onClick={logout}>Changer de profil</Button>
+        </div>
       </header>
       <nav aria-label="Navigation principale" className="flex gap-1 overflow-x-auto border-b border-line bg-surface px-6">
         {tabs.map(([id, label]) => (
