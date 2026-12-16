@@ -155,9 +155,26 @@ test("API : comptes, sessions, rôles, cloisonnement, reprise de l'ancienne base
       const status = async (key?: string) => (await fetch(base + "/overview", { headers: key ? { "x-api-key": key } : {} })).status;
       assert.equal(await status(), 401);
       assert.equal(await status("mauvaise"), 401);
-      assert.equal(await status("cle-de-test"), 200);
+      assert.equal(await status("cle-de-test"), 401); // bonne clé, mais pas de session administrateur
     } finally { delete process.env.API_KEY; }
-    assert.equal((await call("GET", "/overview")).status, 200);
+  });
+
+  await t.test("administrateur : code vérifié côté serveur, routes protégées, essais limités", async () => {
+    assert.equal((await call("POST", "/admin/session", { code: "x" })).status, 503);
+    process.env.ADMIN_CODE = "code-de-test";
+    assert.equal((await call("GET", "/overview")).status, 401);
+    assert.equal((await call("GET", "/overview", undefined, "routalis_admin=invente")).status, 401);
+    const user = await login("u-claire");
+    assert.equal((await call("GET", "/overview", undefined, user)).status, 401);
+    const bad = await call("POST", "/admin/session", { code: "faux" });
+    assert.deepEqual([bad.status, bad.data.erreur, bad.cookie], [401, "Code d’accès incorrect.", undefined]);
+    const good = await call("POST", "/admin/session", { code: "code-de-test" });
+    assert.equal(good.status, 200);
+    assert.equal((await call("GET", "/overview", undefined, good.cookie)).status, 200);
+    await call("POST", "/admin/logout", {}, good.cookie);
+    assert.equal((await call("GET", "/overview", undefined, good.cookie)).status, 401);
+    for (let i = 0; i < 5; i++) assert.equal((await call("POST", "/admin/session", { code: "faux" })).status, 401);
+    assert.equal((await call("POST", "/admin/session", { code: "code-de-test" })).status, 429);
   });
 
   await t.test("requêtes non JSON refusées", async () => {

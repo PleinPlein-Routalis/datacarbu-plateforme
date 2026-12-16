@@ -79,3 +79,8 @@ model Recommendation {
 
   @@unique([ownerId, source])
 }
+
+model AdminSession {
+  tokenHash String   @id
+  expiresAt DateTime
+}
