@@ -62,6 +62,10 @@ function DriverSpace({ user }: { user: Me }) {
   }
 
   const visibles = useMemo(() => (place ? stations.filter((s) => distanceKm(place, s) <= radius) : stations), [stations, place, radius]);
+  const changeRadius = useCallback((r: number) => { setRadius(r); setSelected(null); write(`conducteur.radius:${user.id}`, r); }, [user.id]);
+  const itineraire = <Link className="flex min-h-[52px] items-center justify-center rounded-xl bg-accent px-5 font-bold text-white" href="/itineraire">Itinéraire</Link>;
+  // Sur la carte avec un lieu choisi, elle remonte sous le curseur pour qu'on voie le cercle bouger.
+  const carteEnTete = view === "carte" && !!place;
   const select = (id: Station["id"]) => { setSelected(id); setView("liste"); window.scrollTo(0, 0); };
   const chip = "min-h-11 whitespace-nowrap rounded-full border-2 border-line bg-surface px-3.5 font-bold aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white";
   const headBtn = "inline-flex min-h-11 items-center rounded-[10px] border border-line bg-surface px-3 text-[13px] font-bold aria-pressed:bg-black aria-pressed:text-white";
@@ -84,8 +88,8 @@ function DriverSpace({ user }: { user: Me }) {
           <Link className={`${chip} inline-flex shrink-0 items-center`} href="/recharge?autour">Électrique</Link>
           {FUELS.map((f) => <button key={f} type="button" className={chip} aria-pressed={f === fuel} onClick={() => { setFuel(f); setSelected(null); write(pref("fuel"), f); }}>{f}</button>)}
         </div>
-        {place && <KmSlider value={radius} onChange={(r) => { setRadius(r); setSelected(null); write(pref("radius"), r); }} />}
-        <Link className="flex min-h-[52px] items-center justify-center rounded-xl bg-accent px-5 font-bold text-white" href="/itineraire">Itinéraire</Link>
+        {place && <KmSlider value={radius} onChange={(r) => { changeRadius(r); setView("carte"); }} />}
+        {!carteEnTete && itineraire}
         <div className="grid grid-cols-2 gap-1.5">
           <button type="button" className={chip} aria-pressed={view === "liste"} onClick={() => setView("liste")}>Stations</button>
           <button type="button" className={chip} aria-pressed={view === "carte"} onClick={() => setView("carte")}>Carte</button>
@@ -101,9 +105,10 @@ function DriverSpace({ user }: { user: Me }) {
           )}
         </div>
       ) : (
-        <div className="px-4">
-          <p className="mb-2 text-xs text-muted">{visibles.length.toLocaleString("fr-FR")} stations{place ? ` dans ${radius} km` : ""} · vert : prix de moins de 24 h · orange : prix ancien ou station fermée · noir : rupture · gris : inconnu</p>
-          <StationMap stations={visibles} fuel={fuel} place={place} radius={radius} onSelect={select} />
+        <div className="flex flex-col px-4">
+          <p className={`text-xs text-muted ${carteEnTete ? "order-2 mt-2" : "mb-2"}`}>{visibles.length.toLocaleString("fr-FR")} stations{place ? ` dans ${radius} km` : ""} · vert : prix de moins de 24 h · orange : prix ancien ou station fermée · noir : rupture · gris : inconnu</p>
+          <StationMap stations={visibles} fuel={fuel} place={place} radius={radius} onRadius={changeRadius} onSelect={select} />
+          {carteEnTete && <div className="order-3 mt-3 flex flex-col">{itineraire}</div>}
         </div>
       )}
     </div>

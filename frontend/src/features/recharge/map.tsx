@@ -1,5 +1,6 @@
 "use client";
 import L from "leaflet";
+import { useCercle } from "@/lib/cercle";
 import { TILES } from "@/lib/tiles";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +10,8 @@ import { n1 } from "@/lib/format";
 
 export type Poi = Point & { id: string; kind: "borne" | "carburant" };
 
-export default function RechargeMap({ bornes, carburants, depart, cible, trajet, popup, onSelect, onClose }: {
+export default function RechargeMap({ rayon, onRayon, cercle, bornes, carburants, depart, cible, trajet, popup, onSelect, onClose }: {
+  rayon: number; onRayon: (km: number) => void; cercle: boolean;
   bornes: Borne[]; carburants: Point[] & { id: string }[]; depart: Point | null; cible: (Point & { id: string }) | null;
   trajet: Itineraire | null; popup: React.ReactNode; onSelect: (kind: Poi["kind"], id: string) => void; onClose: () => void;
 }) {
@@ -30,6 +32,8 @@ export default function RechargeMap({ bornes, carburants, depart, cible, trajet,
     return () => { resize.disconnect(); m.remove(); map.current = null; };
   }, []);
 
+  useCercle(map, cercle ? depart : null, rayon, onRayon);
+
   useEffect(() => {
     const layer = L.layerGroup().addTo(map.current!);
     const dot = (p: Point & { id: string }, kind: Poi["kind"], color: string) =>
@@ -41,11 +45,11 @@ export default function RechargeMap({ bornes, carburants, depart, cible, trajet,
   }, [bornes, carburants]);
 
   useEffect(() => {
-    if (!depart) return;
+    if (!depart || cercle) return;
     const m = L.circleMarker([depart.lat, depart.lng], { radius: 9, weight: 3, color: "#fff", fillOpacity: 1, fillColor: "#1D4ED8", interactive: false }).addTo(map.current!);
     map.current!.setView([depart.lat, depart.lng], 12);
     return () => { m.remove(); };
-  }, [depart]);
+  }, [depart, cercle]);
 
   // Sans itinéraire : trait droit et distance à vol d'oiseau. Avec : tracé routier.
   useEffect(() => {

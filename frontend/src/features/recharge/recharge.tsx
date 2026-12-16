@@ -65,16 +65,17 @@ function View({ user }: { user: Me }) {
   // Arrivée par la pastille « Électrique » : les bornes autour de soi, sans second geste.
   useEffect(() => { if (new URLSearchParams(location.search).has("autour")) localiser(); }, []); // eslint-disable-line
 
+  // Autour d'un lieu, on charge une fois au rayon maximal : le curseur filtre ensuite sur place, en temps réel.
   const centre = carteSeule ? null : depart;
   useEffect(() => {
     if (!centre && !carteSeule) return;
     let stale = false;
     setLoading(true); setErreur("");
-    api.bornes(centre, rayon, favSeuls ? favoris : [])
+    api.bornes(centre, 200, favSeuls ? favoris : [])
       .then((d) => { if (!stale) setData(d); }, (e) => { if (!stale) { setData(null); setErreur(e.message); } })
       .finally(() => { if (!stale) setLoading(false); });
     return () => { stale = true; };
-  }, [centre, carteSeule, rayon, favSeuls, favoris, essai]);
+  }, [centre, carteSeule, favSeuls, favoris, essai]);
 
   const bornes = useMemo(() => {
     const q = recherche.trim().toLocaleLowerCase("fr");
@@ -205,6 +206,7 @@ function View({ user }: { user: Me }) {
       <div className={`flex flex-1 flex-col ${panneau ? "lg:grid lg:min-h-0 lg:grid-cols-[400px_1fr]" : "min-h-0"}`}>
         {panneau && <aside className="order-2 flex min-w-0 flex-col gap-4 bg-surface p-4 lg:order-1 lg:overflow-y-auto lg:border-r lg:border-line">
           <h1 className="text-xl font-extrabold tracking-tight">Recharge électrique</h1>
+          {depart && <KmSlider value={rayon} onChange={setRayon} />}
           <form onSubmit={valider} className="flex flex-col gap-2">
             <label className="text-xs font-bold">Départ
               <input className={champ} value={departTexte} onChange={(e) => setDepartTexte(e.target.value)} placeholder={depart?.label ?? "Ville ou adresse"} />
@@ -219,8 +221,6 @@ function View({ user }: { user: Me }) {
             <p role="status" className="text-xs text-muted">{message || (depart ? `Départ : ${depart.label}` : "Votre position n’est demandée que si vous touchez « Autour de moi » ou « Électrique ».")}{" "}
               <Link className="underline" href="/confidentialite">Confidentialité</Link></p>
           </form>
-
-          {depart && <KmSlider value={rayon} onChange={setRayon} />}
 
           {trace && route && depart && cible && (
             <section aria-label="Itinéraire" className="flex flex-col gap-2 rounded-2xl border-2 border-accent p-3">
@@ -333,7 +333,7 @@ function View({ user }: { user: Me }) {
             {erreur ? <p role="alert" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-[#7A2E0E]">{erreur}</p>
             : loading && !data && <p role="status" className="rounded-lg bg-surface px-3 py-2 text-sm text-muted shadow">Chargement des bornes…</p>}
           </div>}
-          <RechargeMap bornes={poiBornes} carburants={poiCarburants} depart={depart} cible={cible} trajet={trace ? route : null} popup={popup} onSelect={onSelect} onClose={onClose} />
+          <RechargeMap rayon={rayon} onRayon={setRayon} cercle={!carteSeule} bornes={poiBornes} carburants={poiCarburants} depart={depart} cible={cible} trajet={trace ? route : null} popup={popup} onSelect={onSelect} onClose={onClose} />
         </div>
       </div>
     </div>
